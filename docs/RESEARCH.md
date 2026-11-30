@@ -4,7 +4,7 @@
 
 This document supports the [project proposal](PROJECT_PROPOSAL.md). It reviews the literature and the evidence available about
 existing systems, derives requirements, and records the design decisions taken and why. Where a claim rests on a source, the source is cited;
-where the project makes a judgement, it says so. Full references are in Section 9.
+where the project makes a judgement, it says so. Full references are in Section 13.
 
 ---
 
@@ -40,6 +40,11 @@ are restricted to what published sources report.
   ease of access, reliability and stability, and prompt responses to queries, and recommended customised **mobile** applications and attention to connectivity
   (Atukunda, Khabusi & Othieno, 2024).
 
+* A systematic review of digital student management systems (admissions, registration, records, communication) in East African higher education screened 47 records and included 15 studies published between 2010 and August 2024.
+  It identifies six interconnected managerial practices associated with effective implementation: visionary leadership and policy, continuing staff capacity building, resources for ICT infrastructure,
+  systematic use of student data, cybersecurity and risk management, and active support for users. Institutions with fragmented systems or limited expertise continued to struggle, and the authors call for context-sensitive research
+  and cross-institutional collaboration (*Huria* review, 2026). The evidence is unevenly spread across countries.
+
 ### 2.2 What this means for the design
 
 | Evidence | Design response in this project |
@@ -49,6 +54,8 @@ are restricted to what published sources report.
 | Mobile access and connectivity are recurring concerns | Mobile-first interface; light pages; cold-start behaviour documented |
 | Institutions want control over their data | Schema-per-university isolation; each university configures its own rules |
 | Efficiency is socio-technical | A user guide per role; clear error messages that say what to do next |
+| Fragmented systems cause difficulty (East African review) | One system for admissions, registration, results and fees, joined by automation |
+| Cybersecurity and risk management are a managerial practice | Least privilege, tenant isolation, throttled login, documented threats (`ARCHITECTURE.md`, section 8) |
 
 ### 2.3 Gap
 
@@ -107,6 +114,23 @@ In a SIS, marks, student status and programme changes are exactly such records. 
 core courses of their programme after fees are cleared, sending notices. Decisions that belong to the student (electives, retakes, contact details) remain theirs. Failures are logged, never hidden.
 This answers the stakeholder requirement stated at the start of the project: automate what is official and routine, and leave personal work to students.
 
+### 5.1 Legal context: personal data of students
+
+Student records are personal data. Uganda's Data Protection and Privacy Act, 2019 (Act 9 of 2019, commenced 3 May 2019) sets out principles of data protection (section 3) and rights of data subjects, including
+the right to access personal information (section 24), to prevent processing (section 25), **rights in relation to automated decision-taking** (section 27), and to rectification, blocking, erasure and destruction (section 28).
+This project is not legal advice and has not had a legal review. It uses the Act as a design driver:
+
+| Concern | Design response |
+| --- | --- |
+| Automated decision-taking (s. 27) | Decisions on marks, status and programme are taken by people through approval chains; automation is limited to routine steps that apply stated rules and that a university can switch off |
+| Access limited to those who need it | Scoped roles; students see only their own records |
+| Rectification | Students confirm or query their details; staff correct through the system |
+| Security | Isolation per university; protected credentials; throttled login |
+| Accountability | Approval decisions and automation outcomes are recorded |
+
+The statute on university governance, the Universities and Other Tertiary Institutions Act, 2001 (as amended), is the legal frame within which Ugandan universities are established and governed;
+this project does not rely on any specific provision of it. A real deployment should check each university's own statutes and charter when configuring its hierarchy and approvals.
+
 ## 6. Requirements
 
 Requirements come from the sources above, from the typical lifecycle of a student, and from the project's aim. "Evidence" shows which tests verify each.
@@ -158,7 +182,75 @@ Requirements come from the sources above, from the typical lifecycle of a studen
 * **Evaluation** uses invented data and a small number of volunteers; results about usability are indicative.
 * **Generalisation:** a design that works for the configurations tried may not cover every university's practice. Unsupported rules are recorded as future work.
 
-## 9. References
+## 9. Theoretical lenses for evaluation
+
+### 9.1 Design science (Hevner et al., 2004; Peffers et al., 2007)
+
+The project's product is an artefact; design science supplies the rules for showing that it is relevant, rigorous and evaluated. The mapping to the project is in `PROJECT_PROPOSAL.md`, section 3.1.
+
+### 9.2 Information systems success (DeLone & McLean, 2003)
+
+The model relates **system quality, information quality and service quality** to **use and user satisfaction**, and these to **net benefits**. Atukunda et al. (2024) used it for Ugandan e-learning systems.
+Here it organises evaluation measures:
+
+| Dimension | Measure in this project |
+| --- | --- |
+| System quality | Tests passed; isolation; response times; cold-start time |
+| Information quality | Accuracy of GPA, balances and seat counts verified by tests |
+| Service quality | Clarity of error messages; documentation; response to reported problems |
+| Use / intention to use | Task completion in the usability test |
+| User satisfaction | SUS score |
+| Net benefits | Steps automated; configuration done without code change |
+
+### 9.3 Technology acceptance (Davis, 1989)
+
+**Perceived usefulness** and **perceived ease of use** predict acceptance. The usability test adds two short questions per role ("This system would help me do my work faster", "Learning to use this system was easy for me")
+rated 1 to 5, reported beside the SUS.
+
+### 9.4 Usability benchmark (Brooke, 1996; Lewis & Sauro, 2018)
+
+SUS gives a score from 0 to 100. Lewis and Sauro (2018) treat 68 as the average SUS score, at the centre of a C grade on their curved grading scale. The project's target is a mean of at least 68, with the sample size stated beside the result.
+
+## 10. Comparative framework
+
+To avoid unsupported claims, the project compares *design approaches* by criteria, and marks what public sources do not document.
+
+| Criterion | Fixed-structure SIS (typical) | Customised per university | **This project** | Public evidence on ACMIS |
+| --- | --- | --- | --- | --- |
+| Hierarchy | Fixed levels | Changed by developers | Defined by the university | Not documented in sources reviewed |
+| Roles | Fixed roles | Changed by developers | University-defined, scoped by unit | Not documented |
+| Rules (marks, fees) | In code | Edited in code | Settings per university | Not documented |
+| Approvals | Fixed chain | Coded per client | Configurable chain, separation of duty | Not documented |
+| Automation | Little | Some | Rules, with a visible log | Not documented |
+| Isolation | One institution | Copy per client | Schema per university | Built by universities' IT; on-campus servers expected (The Independent, n.d.) |
+| Core functions | Yes | Yes | Yes | Student information, fee collection, records (The Independent, n.d.) |
+
+"Not documented" means that the sources consulted do not say; it does not mean the feature is absent.
+
+## 11. Research gaps and how the project responds
+
+| Gap in the sources reviewed | Response |
+| --- | --- |
+| Adoption and satisfaction are studied; configurable design is not | Build and evaluate a configurable design (RQ1-RQ4) |
+| Multi-tenancy is described generally, not for universities' authority structures | Scoped roles over a configurable hierarchy (RQ2) |
+| Approval logic is usually fixed | Configurable chains with separation of duty (RQ3) |
+| Automation is rarely discussed together with data-protection duties | Limit automation to routine steps; keep decisions with people (RQ4) |
+| Little evidence on low-cost hosting for such systems | Run on free tiers and report limits (RQ5) |
+
+## 12. Glossary
+
+| Term | Meaning |
+| --- | --- |
+| **Approval request** | A pending action waiting for the steps of a chain |
+| **Assignment** | A person holding a role at a unit, with a position and optional dates |
+| **Clearance** | Meeting the university's fee rule so registration is allowed |
+| **Delegation** | Time-limited hand-over of a role to a colleague |
+| **Materialised path** | A stored text path (such as `/1/4/`) that makes "everything below" a prefix search |
+| **Offering** | A course taught in a given semester |
+| **Registration kind** | Normal, retake, supplementary, missed or another kind the university defines |
+| **Tenant key** | The identifier sent by the browser to choose a university on single-address hosting |
+
+## 13. References
 
 Asiimire, A., Masagazi, J. Y., & Turyahabwe, R. (2026). ICT-supported academic management efficiency at Uganda Christian University, Uganda: Experiences of academic management actors. *East African Journal of Education Studies, 9*(4), 359-377. https://doi.org/10.37284/eajes.9.4.6159
 
@@ -172,8 +264,22 @@ Clark, D. D., & Wilson, D. R. (1987). A comparison of commercial and military co
 
 International Committee for Information Technology Standards. (2004). *ANSI/INCITS 359-2004: Role Based Access Control*. https://csrc.nist.gov/projects/role-based-access-control
 
+*Huria* review. (2026). Digital student management systems in East African higher education: A systematic review of managerial practices. *Huria, 33*(2). https://doi.org/10.61538/huria.v33i2.2118 (authors not shown on the page consulted; complete from the journal's PDF before submission.)
+
+Brooke, J. (1996). SUS: A "quick and dirty" usability scale. In P. W. Jordan et al. (Eds.), *Usability Evaluation in Industry* (pp. 189-194). Taylor & Francis.
+
+Davis, F. D. (1989). Perceived usefulness, perceived ease of use, and user acceptance of information technology. *MIS Quarterly, 13*(3), 319-340.
+
+DeLone, W. H., & McLean, E. R. (2003). The DeLone and McLean model of information systems success: A ten-year update. *Journal of Management Information Systems, 19*(4), 9-30.
+
+Hevner, A. R., March, S. T., Park, J., & Ram, S. (2004). Design science in information systems research. *MIS Quarterly, 28*(1), 75-105.
+
+Lewis, J. R., & Sauro, J. (2018). Item benchmarks for the System Usability Scale. *Journal of Usability Studies, 13*(3), 158-167.
+
+Peffers, K., Tuunanen, T., Rothenberger, M. A., & Chatterjee, S. (2007). A design science research methodology for information systems research. *Journal of Management Information Systems, 24*(3), 45-77.
+
 Sandhu, R. S., Coyne, E. J., Feinstein, H. L., & Youman, C. E. (1996). Role-based access control models. *IEEE Computer, 29*(2), 38-47.
 
 The Independent (Uganda). (n.d.). *Public universities develop new students registration system*. https://www.independent.co.ug/public-universities-develop-new-students-registration-system/
 
-Uganda. (2019). *Data Protection and Privacy Act, 2019*.
+Uganda. (2019). *Data Protection and Privacy Act, 2019* (Act 9 of 2019). https://www.ulii.org/akn/ug/act/2019/9
