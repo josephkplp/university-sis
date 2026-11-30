@@ -174,7 +174,8 @@ segregation of duties), automation (including failures), registration rules and 
 | [`docs/RESEARCH.md`](docs/RESEARCH.md) | Literature review and requirements analysis |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Design, data model, security |
 | [`docs/API.md`](docs/API.md) | Endpoints and permission codes |
-| [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | How each kind of user works with the system |
+| [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) | Full user manual with screenshots, by role |
+| [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | One-page summary of the same |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Free hosting, step by step |
 | [`backend/README.md`](backend/README.md), [`frontend/README.md`](frontend/README.md) | Working on each part |
 
