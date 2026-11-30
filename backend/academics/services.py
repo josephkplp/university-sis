@@ -1,0 +1,176 @@
+"""Business rules for the org tree, admissions and student numbering."""
+
+from django.db import transaction
+from django.utils import timezone
+
+from accounts.models import User
+from core.exceptions import DomainError
+from core.settings_registry import get_setting
+
+from .models import Application, NumberSequence, OrgUnit, Semester, Student
+
+
+def next_number(key):
+    """Return the next integer for counter ``key`` (safe under concurrency)."""
+    with transaction.atomic():
+        NumberSequence.objects.get_or_create(key=key)
+        seq = NumberSequence.objects.select_for_update().get(key=key)
+        seq.last += 1
+        seq.save(update_fields=["last"])
+        return seq.last
+
+
+@transaction.atomic
+def create_unit(*, name, code, level, parent=None):
+    """Create a unit under ``parent`` (or at the top) and set its path.
+
+    A child must sit on a deeper level (higher rank) than its parent. A
+    top-level unit may use any level, so a university without colleges can
+    attach its departments directly at the top.
+
+    Raises:
+        DomainError: if the level ordering is violated.
+
+    """
+    if parent is not None and level.rank <= parent.level.rank:
+        raise DomainError(
+            f"A {level.name} cannot sit under a {parent.level.name}.", "bad_level"
+        )
+    unit = OrgUnit.objects.create(level=level, parent=parent, name=name, code=code)
+    unit.path = f"{parent.path if parent else '/'}{unit.pk}/"
+    unit.save(update_fields=["path"])
+    return unit
+
+
+def set_current_semester(semester):
+    """Make ``semester`` the one current semester, clearing any other."""
+    with transaction.atomic():
+        Semester.objects.filter(is_current=True).exclude(pk=semester.pk).update(is_current=False)
+        semester.is_current = True
+        semester.save(update_fields=["is_current"])
+    return semester
+
+
+def build_student_number(programme, entry_semester):
+    """Return the next student number using the university's own template."""
+    year = entry_semester.year_label[:4]
+    sequence = next_number(f"student:{year}:{programme.code}")
+    return get_setting("students.number_format").format(year=year, programme=programme.code, seq=sequence)
+
+
+@transaction.atomic
+def admit_application(application, decided_by, password=None, note=""):
+    """Admit an applicant: create their login and ``Student`` record.
+
+    The student number follows the university's ``students.number_format``
+    setting. The new account is Google-only unless a ``password`` is given.
+    After the admission is saved, the ``student.admitted`` automation rules run.
+
+    Raises:
+        DomainError: if the application was already decided or the email
+            already belongs to a user at this university.
+
+    """
+    application = Application.objects.select_for_update().get(pk=application.pk)
+    if application.status != Application.Status.SUBMITTED:
+        raise DomainError("This application has already been decided.", "already_decided")
+    if User.objects.filter(email__iexact=application.email).exists():
+        raise DomainError("A user with this email already exists.", "email_taken")
+
+    user = User.objects.create_user(
+        email=application.email,
+        password=password,
+        first_name=application.first_name,
+        last_name=application.last_name,
+        must_change_password=bool(password),
+    )
+    student = Student.objects.create(
+        user=user,
+        student_number=build_student_number(application.programme, application.entry_semester),
+        programme=application.programme,
+        entry_semester=application.entry_semester,
+        fee_category=application.fee_category,
+        phone=application.phone,
+    )
+
+    application.status = Application.Status.ADMITTED
+    application.student = student
+    application.decided_by = decided_by
+    application.decided_at = timezone.now()
+    application.decision_note = note
+    application.save()
+
+    from automation.engine import emit  # lazy: automation depends on this app
+
+    emit("student.admitted", student)
+    return student
+
+
+@transaction.atomic
+def reject_application(application, decided_by, note=""):
+    """Reject a submitted application, recording who decided and why."""
+    application = Application.objects.select_for_update().get(pk=application.pk)
+    if application.status != Application.Status.SUBMITTED:
+        raise DomainError("This application has already been decided.", "already_decided")
+    application.status = Application.Status.REJECTED
+    application.decided_by = decided_by
+    application.decided_at = timezone.now()
+    application.decision_note = note
+    application.save()
+    return application
+
+
+def confirm_biodata(student):
+    """Record that the student confirmed their own details (personal task)."""
+    student.biodata_confirmed_at = timezone.now()
+    student.save(update_fields=["biodata_confirmed_at"])
+    return student
+
+
+def request_deenrolment(student, requested_by, reason=""):
+    """Open an approval request to de-enrol ``student`` (needs the university's configured flow)."""
+    from approvals.services import start
+
+    return start(
+        "student.deenrol",
+        requested_by,
+        f"De-enrol {student.student_number}" + (f": {reason}" if reason else ""),
+        subject_unit=student.programme.unit,
+        payload={"student": student.pk, "reason": reason},
+    )
+
+
+def request_programme_change(student, programme, requested_by, reason=""):
+    """Open an approval request to move ``student`` to another ``programme``."""
+    from approvals.services import start
+
+    if programme.pk == student.programme_id:
+        raise DomainError("The student is already in this programme.", "same_programme")
+    return start(
+        "student.programme_change",
+        requested_by,
+        f"Move {student.student_number} to {programme.code}" + (f": {reason}" if reason else ""),
+        subject_unit=student.programme.unit,
+        payload={"student": student.pk, "programme": programme.pk, "reason": reason},
+    )
+
+
+def on_deenrol_approved(request, decided_by):
+    """Approval handler: mark the student withdrawn and drop their active registrations."""
+    from courses.models import Registration
+
+    student = Student.objects.get(pk=request.payload["student"])
+    student.status = Student.Status.WITHDRAWN
+    student.save(update_fields=["status"])
+    Registration.objects.filter(student=student, status=Registration.Status.REGISTERED).update(
+        status=Registration.Status.DROPPED, dropped_at=timezone.now()
+    )
+
+
+def on_programme_change_approved(request, decided_by):
+    """Approval handler: move the student to the new programme."""
+    from .models import Programme
+
+    student = Student.objects.get(pk=request.payload["student"])
+    student.programme = Programme.objects.get(pk=request.payload["programme"])
+    student.save(update_fields=["programme"])

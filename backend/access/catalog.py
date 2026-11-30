@@ -1,0 +1,59 @@
+"""The list of things the *code* can protect.
+
+The system decides which permissions exist (each one guards real code).
+Each university decides which of its **roles** hold which permissions.
+"""
+
+PERMISSIONS = {
+    "structure.manage": "Manage units, programmes, courses, offerings, timetable and curriculum (within scope)",
+    "staff.view": "View staff records",
+    "students.view": "View student records and transcripts (within scope)",
+    "students.manage": "Change student records such as year of study and fee category (within scope)",
+    "admissions.manage": "Review, admit and reject applications (within scope)",
+    "marks.enter": "Enter marks for the courses you teach",
+    "marks.override": "Enter or change marks for any course in scope",
+    "results.view": "View all results in scope",
+    "fees.view": "View invoices and fee structures (within scope)",
+    "fees.manage": "Manage fee categories and structures, issue invoices",
+    "payments.record": "Record payments",
+    "requests.create": "Start approval requests on behalf of students (e.g. de-enrolment)",
+    "approvals.act": "Act on approval steps assigned to your role",
+    "users.manage": "Create users and assign roles",
+    "roles.manage": "Create and edit roles",
+    "settings.manage": "Change university settings, grading scale, approval chains and automation",
+}
+
+# Starting roles seeded for a new university. They are ordinary roles: the
+# university can edit, rename, delete or extend them (only "admin" is protected
+# so a university can never lock itself out).
+DEFAULT_ROLES = {
+    "admin": ("University Admin", list(PERMISSIONS), True),
+    "registrar": (
+        "Registrar",
+        [
+            "structure.manage", "staff.view", "students.view", "students.manage", "admissions.manage",
+            "marks.override", "results.view", "fees.view", "requests.create", "approvals.act",
+        ],
+        False,
+    ),
+    "dean": (
+        "Dean",
+        ["structure.manage", "staff.view", "students.view", "results.view", "approvals.act", "requests.create"],
+        False,
+    ),
+    "head_of_department": (
+        "Head of Department",
+        ["structure.manage", "staff.view", "students.view", "results.view", "approvals.act", "requests.create"],
+        False,
+    ),
+    "assistant": ("Assistant", ["staff.view", "students.view", "results.view"], False),
+    "lecturer": ("Lecturer", ["marks.enter", "students.view"], False),
+    "finance": (
+        "Finance Officer",
+        ["fees.view", "fees.manage", "payments.record", "students.view"],
+        False,
+    ),
+}
+
+# Default approval chain for publishing results: one step by the Registrar role.
+DEFAULT_RESULT_APPROVER = "registrar"

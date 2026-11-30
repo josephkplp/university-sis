@@ -1,0 +1,216 @@
+"""Approvals, automation, registration rules and student self-service."""
+
+from decimal import Decimal
+
+from academics.models import Application
+from academics.services import admit_application
+from access.models import Role
+from approvals import services as approvals
+from approvals.models import ApprovalFlow, ApprovalStep
+from automation.models import AutomationLog
+from core.exceptions import DomainError
+from core.settings_registry import set_setting
+from courses.models import Curriculum, Registration
+from courses.services import register_student
+from fees.models import FeeStructure, Invoice
+from fees.services import issue_invoice, record_payment
+from results.models import Result
+from results.services import record_marks, submit_result
+from tests.base import SISTestCase
+
+
+class ResultApprovalTests(SISTestCase):
+    """Publishing results follows the university's configured chain."""
+
+    def setUp(self):
+        """Create a registration with draft marks ready to submit."""
+        super().setUp()
+        self.student = self.make_student()
+        self.offering = self.make_offering()
+        self.reg = register_student(self.student, self.offering)
+        self.result = record_marks(self.reg, 30, 50, self.lecturer_user)
+
+    def test_marks_limits_come_from_settings(self):
+        """A university with 30/70 marks can enter 65 for the exam."""
+        with self.assertRaises(DomainError):
+            record_marks(self.reg, 30, 65, self.lecturer_user)
+        set_setting("marks.exam_max", 70)
+        self.assertEqual(record_marks(self.reg, 30, 65, self.lecturer_user).total, Decimal("95.00"))
+
+    def test_other_lecturers_cannot_enter_marks(self):
+        """Only the course lecturer (or marks.override holders) may enter marks."""
+        with self.assertRaises(DomainError):
+            record_marks(self.reg, 10, 10, self.hod_math)
+
+    def test_submit_then_registrar_approves(self):
+        """Submitting opens a request; the registrar's approval publishes the result."""
+        submit_result(self.result, self.lecturer_user)
+        req = approvals.inbox(self.registrar)[0]
+        approvals.decide(req, self.registrar, True)
+        self.result.refresh_from_db()
+        self.assertEqual(self.result.status, Result.Status.APPROVED)
+        self.assertEqual(self.result.approved_by, self.registrar)
+
+    def test_requester_and_wrong_unit_cannot_approve(self):
+        """The lecturer cannot approve; nor can a head of another department."""
+        submit_result(self.result, self.lecturer_user)
+        req = approvals.ApprovalRequest.objects.get()
+        self.assertFalse(approvals.can_act(self.lecturer_user, req))
+        self.assertFalse(approvals.can_act(self.hod_math, req))
+
+    def test_rejection_returns_draft_with_note(self):
+        """A rejection sends marks back to the lecturer with the reason."""
+        submit_result(self.result, self.lecturer_user)
+        approvals.decide(approvals.ApprovalRequest.objects.get(), self.registrar, False, "Check exam marks")
+        self.result.refresh_from_db()
+        self.assertEqual(self.result.status, Result.Status.DRAFT)
+        self.assertEqual(self.result.return_note, "Check exam marks")
+
+    def test_two_step_chain_and_no_double_approval(self):
+        """The university can require HOD then registrar; one person cannot do both steps."""
+        flow = ApprovalFlow.objects.get(action="results.approve")
+        flow.steps.all().delete()
+        ApprovalStep.objects.create(flow=flow, order=1, role=Role.objects.get(code="head_of_department"))
+        ApprovalStep.objects.create(flow=flow, order=2, role=Role.objects.get(code="registrar"))
+        self.assign(self.hod_cs, "registrar")  # the head also holds the registrar role
+        submit_result(self.result, self.lecturer_user)
+        req = approvals.ApprovalRequest.objects.get()
+        self.assertFalse(approvals.can_act(self.registrar, req))  # step 1 belongs to the head
+        approvals.decide(req, self.hod_cs, True)
+        req.refresh_from_db()
+        self.assertEqual(req.current_step, 1)
+        self.assertFalse(approvals.can_act(self.hod_cs, req))  # segregation of duties
+        approvals.decide(req, self.registrar, True)
+        self.result.refresh_from_db()
+        self.assertEqual(self.result.status, Result.Status.APPROVED)
+
+    def test_no_flow_means_no_approval(self):
+        """Without a configured flow nothing is approved by default."""
+        ApprovalFlow.objects.filter(action="results.approve").delete()
+        with self.assertRaises(DomainError) as ctx:
+            submit_result(self.result, self.lecturer_user)
+        self.assertEqual(ctx.exception.code, "no_flow")
+
+
+class RegistrationRuleTests(SISTestCase):
+    """Registration kinds and fee clearance follow the university's settings."""
+
+    def setUp(self):
+        """Create a student with an invoice for the current semester."""
+        super().setUp()
+        self.student = self.make_student()
+        self.offering = self.make_offering()
+        category = self.student.programme.fee_structures.model.category.field.related_model.objects.get(code="standard")
+        FeeStructure.objects.create(programme=self.programme, semester=self.semester, category=category, amount=1000)
+        self.invoice = issue_invoice(self.student, self.semester)
+
+    def test_unpaid_blocks_then_partial_payment_clears_at_configured_percent(self):
+        """With a 50% rule, paying half is enough."""
+        with self.assertRaises(DomainError) as ctx:
+            register_student(self.student, self.offering)
+        self.assertEqual(ctx.exception.code, "fees_not_cleared")
+        set_setting("fees.clearance_percent", 50)
+        record_payment(self.invoice, 500, "cash", "R1", self.finance)
+        self.assertEqual(register_student(self.student, self.offering).status, "registered")
+
+    def test_clearance_can_be_switched_off(self):
+        """A university may not require clearance at all."""
+        set_setting("registration.require_fee_clearance", False)
+        self.assertTrue(register_student(self.student, self.offering))
+
+    def test_unknown_kind_rejected_and_kinds_configurable(self):
+        """Kinds come from the university's list."""
+        set_setting("registration.require_fee_clearance", False)
+        with self.assertRaises(DomainError):
+            register_student(self.student, self.offering, kind="audit")
+        set_setting("registration.kinds", ["normal", "audit"])
+        self.assertEqual(register_student(self.student, self.offering, kind="audit").kind, "audit")
+
+    def test_overpayment_and_duplicate_reference_refused(self):
+        """Money rules still hold."""
+        with self.assertRaises(DomainError):
+            record_payment(self.invoice, 2000, "cash", "R2", self.finance)
+        record_payment(self.invoice, 100, "cash", "R3", self.finance)
+        with self.assertRaises(DomainError):
+            record_payment(self.invoice, 100, "cash", "R3", self.finance)
+
+
+class AutomationTests(SISTestCase):
+    """Official steps run by themselves; failures are logged, never raised."""
+
+    def _application(self):
+        """Create a submitted application."""
+        return Application.objects.create(
+            first_name="Ann", last_name="Aber", email="ann@uni1.ac.ug",
+            programme=self.programme, entry_semester=self.semester,
+        )
+
+    def test_admission_without_fee_structure_logs_failure_but_admits(self):
+        """No fee structure: the invoice rule fails into the log, admission still succeeds."""
+        student = admit_application(self._application(), self.registrar)
+        self.assertTrue(student.student_number.startswith("2026/BSC-CS/"))
+        self.assertTrue(AutomationLog.objects.filter(ok=False, student=student).exists())
+
+    def test_full_chain_admit_invoice_pay_enrol(self):
+        """Admit -> invoice issued -> payment -> core courses enrolled automatically."""
+        category = self.programme.fee_structures.model.category.field.related_model.objects.get(code="standard")
+        FeeStructure.objects.create(programme=self.programme, semester=self.semester, category=category, amount=500)
+        offering = self.make_offering("CS200")
+        Curriculum.objects.create(
+            programme=self.programme, course=offering.course, year_of_study=1, semester_number=1, is_core=True
+        )
+        student = admit_application(self._application(), self.registrar)
+        invoice = Invoice.objects.get(student=student)
+        self.assertEqual(Registration.objects.filter(student=student).count(), 0)  # not cleared yet
+        record_payment(invoice, 500, "bank", "B1", self.finance)
+        self.assertTrue(Registration.objects.filter(student=student, offering=offering).exists())
+
+    def test_disabled_rule_does_not_run(self):
+        """A university can switch rules off."""
+        from automation.models import AutomationRule
+
+        AutomationRule.objects.update(is_enabled=False)
+        student = admit_application(self._application(), self.registrar)
+        self.assertFalse(AutomationLog.objects.filter(student=student).exists())
+
+
+class StudentSelfServiceTests(SISTestCase):
+    """Students manage personal things themselves, never integrity fields."""
+
+    def setUp(self):
+        """Create a student."""
+        super().setUp()
+        self.student = self.make_student()
+
+    def test_student_edits_phone_not_number(self):
+        """Phone changes; protected fields are ignored."""
+        resp = self.api("patch", "/api/me/student/", self.student.user, {"phone": "0700", "student_number": "HACK"})
+        self.assertEqual(resp.status_code, 200)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.phone, "0700")
+        self.assertEqual(self.student.student_number, "2026/BSC-CS/0001")
+
+    def test_student_confirms_biodata(self):
+        """Confirmation timestamp is recorded."""
+        self.assertEqual(self.api("post", "/api/me/student/confirm-biodata/", self.student.user).status_code, 200)
+        self.student.refresh_from_db()
+        self.assertIsNotNone(self.student.biodata_confirmed_at)
+
+    def test_programme_change_needs_approval(self):
+        """A student's request only opens an approval; the registrar's approval applies it."""
+        from academics.models import Programme
+
+        other = Programme.objects.create(unit=self.math, name="BSc Maths", code="BSC-MATH")
+        resp = self.api("post", "/api/me/student/programme-change/", self.student.user, {"programme": other.pk})
+        self.assertEqual(resp.status_code, 202)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.programme, self.programme)
+        req = approvals.ApprovalRequest.objects.get()
+        self.assertFalse(approvals.can_act(self.student.user, req))
+        approvals.decide(req, self.registrar, True)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.programme, other)
+
+    def test_student_cannot_see_staff_or_other_students(self):
+        """Students have no staff/student-list permissions."""
+        self.assertEqual(self.api("get", "/api/students/", self.student.user).status_code, 403)
