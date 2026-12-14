@@ -5,9 +5,10 @@
 import { createApi, fetchBaseQuery, type BaseQueryFn } from "@reduxjs/toolkit/query/react";
 import { signedOut, tokenRefreshed } from "../app/authSlice";
 import type {
-  ApprovalRequest, AssignmentRow, Flow, Invoice, LogRow, MyStudent, Notice, Offering, OrgLevel,
-  OrgUnit, Paged, PermissionInfo, Profile, Programme, RegistrationRow, ResultRow, Role, Rule,
-  Semester, SettingInfo, StudentRow, Transcript, UserRow,
+  ApprovalRequest, AssignmentItem, AssignmentRow, Channel, ClearanceInfo, DegreeClass, DocRequest, Flow,
+  GradeBand, IssuedDoc, Invoice, LogRow, MyStudent, Notice, Offering, OrgLevel, OrgUnit, Paged, Payment,
+  PermissionInfo, Profile, Programme, Reference, RegistrationRow, Resource, ResultRow, Role, Rule, Semester,
+  SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock,
 } from "./types";
 
 export const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000/api";
@@ -55,7 +56,7 @@ export const api = createApi({
   reducerPath: "api",
   baseQuery,
   tagTypes: ["Me", "Structure", "Roles", "Settings", "Flows", "Rules", "Approvals", "Students",
-    "Courses", "Fees", "Results", "Notices"],
+    "Courses", "Fees", "Results", "Notices", "Grading", "Learning", "Documents", "Tickets", "Channels"],
   endpoints: (b) => ({
     login: b.mutation<
       { access: string; refresh: string; user: Profile },
@@ -191,6 +192,98 @@ export const api = createApi({
     issueInvoices: b.mutation<{ created: number }, { semester: number }>({
       query: (body) => post("/invoices/issue/", body), invalidatesTags: ["Fees"],
     }),
+
+    // Grading (registrar)
+    gradeBands: b.query<GradeBand[], void>({
+      query: () => "/grade-bands/", transformResponse: rows<GradeBand>, providesTags: ["Grading"],
+    }),
+    replaceGradeBands: b.mutation<GradeBand[], GradeBand[]>({
+      query: (bands) => ({ url: "/grade-bands/replace/", method: "PUT", body: { bands } }), invalidatesTags: ["Grading"],
+    }),
+    degreeClasses: b.query<DegreeClass[], void>({
+      query: () => "/degree-classes/", transformResponse: rows<DegreeClass>, providesTags: ["Grading"],
+    }),
+    replaceDegreeClasses: b.mutation<DegreeClass[], DegreeClass[]>({
+      query: (classes) => ({ url: "/degree-classes/replace/", method: "PUT", body: { classes } }), invalidatesTags: ["Grading"],
+    }),
+
+    // PRN payments
+    generatePrn: b.mutation<Reference, { invoice: number; amount?: string }>({
+      query: ({ invoice, amount }) => post(`/me/invoices/${invoice}/prn/`, amount ? { amount } : {}), invalidatesTags: ["Fees"],
+    }),
+    sandboxPay: b.mutation<Payment, string>({
+      query: (prn) => post(`/me/prn/${prn}/sandbox-pay/`), invalidatesTags: ["Fees", "Courses", "Notices"],
+    }),
+    paymentInfo: b.query<{ instructions: string }, void>({ query: () => "/me/payment-info/" }),
+    recordByPrn: b.mutation<Payment, { prn: string; amount: string; method: string; reference: string }>({
+      query: (body) => post("/payments/by-prn/", body), invalidatesTags: ["Fees", "Courses"],
+    }),
+    channels: b.query<Channel[], void>({
+      query: () => "/payment-channels/", transformResponse: rows<Channel>, providesTags: ["Channels"],
+    }),
+    addChannel: b.mutation<Channel, { name: string; kind: string }>({
+      query: (body) => post("/payment-channels/", body), invalidatesTags: ["Channels"],
+    }),
+    revokeChannel: b.mutation<void, number>({
+      query: (id) => ({ url: `/payment-channels/${id}/`, method: "DELETE" }), invalidatesTags: ["Channels"],
+    }),
+
+    // Learning
+    myWork: b.query<WorkBlock[], void>({ query: () => "/me/work/", providesTags: ["Learning"] }),
+    submitWork: b.mutation<Submission, { id: number; text: string; url: string }>({
+      query: ({ id, ...body }) => post(`/assignments/${id}/submit/`, body), invalidatesTags: ["Learning"],
+    }),
+    resources: b.query<Resource[], number>({
+      query: (offering) => `/resources/?offering=${offering}`, transformResponse: rows<Resource>, providesTags: ["Learning"],
+    }),
+    addResource: b.mutation<void, Body>({ query: (body) => post("/resources/", body), invalidatesTags: ["Learning"] }),
+    deleteResource: b.mutation<void, number>({
+      query: (id) => ({ url: `/resources/${id}/`, method: "DELETE" }), invalidatesTags: ["Learning"],
+    }),
+    assignmentsOf: b.query<AssignmentItem[], number>({
+      query: (offering) => `/assignments/?offering=${offering}`, transformResponse: rows<AssignmentItem>, providesTags: ["Learning"],
+    }),
+    addAssignment2: b.mutation<void, Body>({ query: (body) => post("/assignments/", body), invalidatesTags: ["Learning"] }),
+    submissionsOf: b.query<Submission[], number>({
+      query: (id) => `/assignments/${id}/submissions/`, providesTags: ["Learning"],
+    }),
+    markSubmission: b.mutation<void, { id: number; score: string; feedback: string }>({
+      query: ({ id, ...body }) => post(`/submissions/${id}/mark/`, body), invalidatesTags: ["Learning"],
+    }),
+
+    // Documents and clearance
+    myClearance: b.query<ClearanceInfo, void>({ query: () => "/me/clearance/", providesTags: ["Documents", "Fees"] }),
+    myDocRequests: b.query<DocRequest[], void>({ query: () => "/me/document-requests/", providesTags: ["Documents"] }),
+    requestDoc: b.mutation<DocRequest, { kind: string; delivery: string; address?: string }>({
+      query: (body) => post("/me/document-requests/", body), invalidatesTags: ["Documents", "Approvals"],
+    }),
+    myDocuments: b.query<IssuedDoc[], void>({ query: () => "/me/documents/", providesTags: ["Documents"] }),
+    docDesk: b.query<DocRequest[], string | void>({
+      query: (status) => `/document-requests/${status ? `?status=${status}` : ""}`,
+      transformResponse: rows<DocRequest>, providesTags: ["Documents"],
+    }),
+    advanceDoc: b.mutation<void, { id: number; status: string; tracking_ref?: string; note?: string }>({
+      query: ({ id, ...body }) => post(`/document-requests/${id}/advance/`, body), invalidatesTags: ["Documents"],
+    }),
+    clearanceOf: b.query<ClearanceInfo, number>({ query: (student) => `/clearance/?student=${student}`, providesTags: ["Documents"] }),
+    setClearance: b.mutation<void, { student: number; item: string; cleared: boolean; note: string }>({
+      query: (body) => post("/clearance/set/", body), invalidatesTags: ["Documents"],
+    }),
+
+    // Help desk
+    myTickets: b.query<TicketItem[], void>({ query: () => "/me/tickets/", providesTags: ["Tickets"] }),
+    openTicket: b.mutation<TicketItem, { category: string; subject: string; body: string }>({
+      query: (body) => post("/me/tickets/", body), invalidatesTags: ["Tickets"],
+    }),
+    studentReply: b.mutation<TicketItem, { id: number; body: string }>({
+      query: ({ id, body }) => post(`/me/tickets/${id}/reply/`, { body }), invalidatesTags: ["Tickets"],
+    }),
+    ticketQueue: b.query<TicketItem[], string | void>({
+      query: (filter) => `/tickets/${filter ? `?${filter}` : ""}`, transformResponse: rows<TicketItem>, providesTags: ["Tickets"],
+    }),
+    staffReply: b.mutation<TicketItem, { id: number; body: string; close: boolean }>({
+      query: ({ id, ...body }) => post(`/tickets/${id}/reply/`, body), invalidatesTags: ["Tickets"],
+    }),
   }),
 });
 
@@ -209,6 +302,14 @@ export const {
   useOfferingsQuery, useRegisterMutation, useMyRegistrationsQuery, useDropRegistrationMutation,
   useOfferingRegistrationsQuery, useOfferingResultsQuery, useEnterMarksMutation, useSubmitResultMutation,
   useTranscriptQuery, useMyInvoicesQuery, useInvoicesQuery, useRecordPaymentMutation, useIssueInvoicesMutation,
+  useGradeBandsQuery, useReplaceGradeBandsMutation, useDegreeClassesQuery, useReplaceDegreeClassesMutation,
+  useGeneratePrnMutation, useSandboxPayMutation, usePaymentInfoQuery, useRecordByPrnMutation,
+  useChannelsQuery, useAddChannelMutation, useRevokeChannelMutation,
+  useMyWorkQuery, useSubmitWorkMutation, useResourcesQuery, useAddResourceMutation, useDeleteResourceMutation,
+  useAssignmentsOfQuery, useAddAssignment2Mutation, useSubmissionsOfQuery, useMarkSubmissionMutation,
+  useMyClearanceQuery, useMyDocRequestsQuery, useRequestDocMutation, useMyDocumentsQuery, useDocDeskQuery,
+  useAdvanceDocMutation, useClearanceOfQuery, useSetClearanceMutation,
+  useMyTicketsQuery, useOpenTicketMutation, useStudentReplyMutation, useTicketQueueQuery, useStaffReplyMutation,
 } = api;
 
 /** Turn an API error into a sentence for the user. */

@@ -16,6 +16,10 @@ import NotificationsIcon from "@mui/icons-material/Notifications";
 import PaymentsIcon from "@mui/icons-material/Payments";
 import PersonIcon from "@mui/icons-material/Person";
 import RouteIcon from "@mui/icons-material/Route";
+import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
+import DescriptionIcon from "@mui/icons-material/Description";
+import MenuBookIcon from "@mui/icons-material/MenuBook";
+import SupportAgentIcon from "@mui/icons-material/SupportAgent";
 import SchoolIcon from "@mui/icons-material/School";
 import TuneIcon from "@mui/icons-material/Tune";
 import {
@@ -41,13 +45,21 @@ export function navFor(profile: Profile): NavItem[] {
       { to: "/courses", label: "Courses", icon: <SchoolIcon />, group: "Student" },
       { to: "/results", label: "Results", icon: <GradeIcon />, group: "Student" },
       { to: "/fees", label: "Fees", icon: <PaymentsIcon />, group: "Student" },
+      { to: "/learn", label: "My learning", icon: <MenuBookIcon />, group: "Student" },
+      { to: "/documents", label: "Documents", icon: <DescriptionIcon />, group: "Student" },
+      { to: "/help", label: "Help desk", icon: <SupportAgentIcon />, group: "Student" },
       { to: "/profile", label: "My profile", icon: <PersonIcon />, group: "Student" },
     );
   }
   if (can(profile, "approvals.act")) items.push({ to: "/approvals", label: "Approvals", icon: <FactCheckIcon />, group: "Work" });
   if (can(profile, "students.view")) items.push({ to: "/students", label: "Students", icon: <GroupsIcon />, group: "Work" });
   if (canAny(profile, "marks.enter", "marks.override")) items.push({ to: "/marks", label: "Marks", icon: <AssignmentIcon />, group: "Work" });
+  if (canAny(profile, "marks.enter", "marks.override")) items.push({ to: "/teaching", label: "Teaching", icon: <MenuBookIcon />, group: "Work" });
+  if (canAny(profile, "documents.manage", "clearance.manage")) items.push({ to: "/desk", label: "Document desk", icon: <DescriptionIcon />, group: "Work" });
+  if (can(profile, "tickets.handle")) items.push({ to: "/tickets", label: "Student tickets", icon: <SupportAgentIcon />, group: "Work" });
   if (canAny(profile, "fees.view", "payments.record")) items.push({ to: "/payments", label: "Fees & payments", icon: <PaymentsIcon />, group: "Work" });
+  if (can(profile, "grading.manage")) items.push({ to: "/grading", label: "Grading", icon: <GradeIcon />, group: "Set-up" });
+  if (can(profile, "channels.manage")) items.push({ to: "/channels", label: "Payment channels", icon: <AccountBalanceIcon />, group: "Set-up" });
   if (can(profile, "structure.manage")) items.push({ to: "/structure", label: "Structure", icon: <AccountTreeIcon />, group: "Set-up" });
   if (can(profile, "roles.manage")) items.push({ to: "/roles", label: "Roles & people", icon: <AdminPanelSettingsIcon />, group: "Set-up" });
   if (can(profile, "settings.manage")) {

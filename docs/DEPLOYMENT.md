@@ -60,6 +60,7 @@ Create an OAuth **Web** client in Google Cloud Console, add your Pages address a
 | `CORS_ALLOWED_ORIGINS` | Comma-separated web-app origins. |
 | `SEED_DEMO` | `1` creates the demo university on first start. |
 | `GOOGLE_OAUTH_CLIENT_ID` | Optional Google client ID. |
+| `PAYMENTS_SANDBOX` | `1` only for demonstrations: enables the "simulate the bank payment" endpoint. **Leave unset in production.** The frontend equivalent is `VITE_PAYMENTS_SANDBOX=1`. |
 
 ## Giving a real university its own domain
 

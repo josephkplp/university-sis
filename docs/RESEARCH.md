@@ -152,6 +152,15 @@ Requirements come from the sources above, from the typical lifecycle of a studen
 | F11 | Routine steps are automated; failures are logged | `AutomationTests` |
 | F12 | Students edit only personal fields; sensitive changes go through approval | `StudentSelfServiceTests` |
 | F13 | Sign-in with the university's Google Workspace accounts, invite-only | `test_auth.GoogleLoginTests` |
+| F14 | The registrar defines the grading scale and degree classes; incoherent scales are refused | `test_grading_terms_prn.GradingConfigTests` |
+| F15 | The administrator chooses semesters or trimesters; switching back is refused while a third term exists | `TermSystemTests` |
+| F16 | CGPA and classification follow the registrar's retake policy (latest, best, all) | `CgpaTests` |
+| F17 | Students generate a PRN (Luhn check digit, exact amount, expiry); a new PRN replaces the old | `PrnPaymentTests` |
+| F18 | Partner channels validate and report payments idempotently; wrong amount, expired PRN and revoked key are refused | `PrnPaymentTests` |
+| F19 | Students see resources and assignments only for registered courses; lecturers mark work | `test_learning_documents_support` |
+| F20 | Graduation clearance: configurable items, automatic fees item, certificate refused until cleared, with the missing items named | `test_learning_documents_support` |
+| F21 | Document requests with delivery options, status timeline and courier tracking; issue through the approval chain | `test_learning_documents_support` |
+| F22 | Issued documents carry a code and QR and can be verified publicly; revoked documents are shown as withdrawn; help-desk tickets have a reply deadline and overdue flag | `test_learning_documents_support` |
 
 ### 6.2 Non-functional requirements
 
@@ -163,6 +172,9 @@ Requirements come from the sources above, from the typical lifecycle of a studen
 | N4 | Affordability | Free-tier hosting; one codebase |
 | N5 | Security | Least privilege; throttled login; verified Google tokens; no secrets in code |
 | N6 | Traceability | Approval decisions and automation log retained |
+| N7 | Transparency to the student | Status, clearance holds, receipts and deadlines visible on the student's phone |
+| N8 | Data minimisation on public pages | Verification returns only name, programme, classification, date and validity; throttled |
+| N9 | Payment safety | No card or account numbers stored; partner keys hashed and shown once; idempotent notices |
 
 ## 7. Design decisions and alternatives considered
 
@@ -236,6 +248,16 @@ To avoid unsupported claims, the project compares *design approaches* by criteri
 | Approval logic is usually fixed | Configurable chains with separation of duty (RQ3) |
 | Automation is rarely discussed together with data-protection duties | Limit automation to routine steps; keep decisions with people (RQ4) |
 | Little evidence on low-cost hosting for such systems | Run on free tiers and report limits (RQ5) |
+| Grading, calendar and CGPA rules are fixed in code | Registrar-owned scale, classes, retake policy and semester or trimester calendar (RQ7) |
+| Payment reconciliation by hand | Student-generated PRN with idempotent partner API (RQ8) |
+| Graduates cannot see what holds their documents | Clearance checklist, tracked requests, help desk, public verification (RQ9) |
+
+## 11a. Evidence from practice: graduate documents
+
+Informal evidence for F20 to F22 comes from an anonymised student community conversation (themes only; see [`STUDENT_FEEDBACK_ANALYSIS.md`](STUDENT_FEEDBACK_ANALYSIS.md)).
+Graduates who had completed a ceremony still had no certificate or transcript, did not know which obligations remained, had no channel with an owner and deadline for complaints, needed delivery abroad,
+and worried whether the degree would be accepted for further study. The source is one-sided and small; it is used to shape requirements, not to draw conclusions about causes.
+Related practice to review in the next iteration: verifiable credentials (W3C Verifiable Credentials Data Model; Open Badges) and national or regional qualification-recognition frameworks. These are named from memory and **must be checked against the primary sources before citation**.
 
 ## 12. Glossary
 

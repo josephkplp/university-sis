@@ -32,6 +32,7 @@ Go straight to your chapter; you do not need to read the others.
 12. [Keeping your account and data safe](#12-keeping-your-account-and-data-safe)
 13. [What this version does not do yet](#13-what-this-version-does-not-do-yet)
 14. [Quick reference](#14-quick-reference)
+15. [New features: payments by PRN, grading, learning, graduation documents, help desk](#15-new-features)
 - [Appendix A: Tasks done through the API](#appendix-a-tasks-done-through-the-api)
 - [Appendix B: Glossary](#appendix-b-glossary)
 
@@ -461,7 +462,8 @@ This manual describes the system **as it is today**. Some parts exist in the ser
 | Names instead of numbers in the marks list | The list shows student numbers by id; improvement planned |
 | Delegation (acting cover) | API only; screen planned |
 | Attendance, exam timetable, PDF transcripts, reports and exports | Not built |
-| Mobile-money or bank payments | Not built; finance records payments by hand |
+| Live bank or mobile-money connection | PRN and partner API built and tested with a sandbox; **no live provider connected** |
+| File uploads for resources and assignments | Not built; links are used |
 | Creating Google Workspace accounts, directory sync, Classroom | Not built; sign-in with existing accounts works |
 | Email and SMS | Not built; notices appear inside the system |
 
@@ -500,6 +502,74 @@ The university can change all of these.
 | Change marks limits, clearance | University rules |
 | Decide who approves | Approval chains |
 | Switch routine steps on or off | Automation |
+
+---
+
+## 15. New features
+
+### 15.1 Paying with a PRN (student)
+
+1. Open **Fees**. Choose an invoice and press **Generate PRN**. Leave the amount empty to pay the whole balance, or type a smaller amount to pay part.
+2. You get a 13-digit PRN, the exact amount and an expiry date. Pay **exactly that amount** at your bank or by mobile money and quote the PRN.
+3. When the bank reports the payment, your receipt and balance update by themselves. Nobody needs to type anything.
+4. To pay a different amount, press **Replace with a new PRN**; the old one stops working. An expired PRN is simply replaced.
+
+![Fees on a phone](images/manual/m-fees.png)
+
+In a demonstration setup a **Simulate the bank payment** button appears. It is for demonstration only and is off in real use.
+
+### 15.2 Results, terms and CGPA (student)
+
+**Results** is grouped by term (semester or trimester, as your university decides). It shows the term GPA, your **CGPA**, credits earned and your degree class.
+If you repeated a course, the page says which attempt counts according to your university's retake policy.
+
+![Results on a phone](images/manual/m-results.png)
+
+### 15.3 Courses, resources and assignments (student and lecturer)
+
+Students open **Courses > Learn** to see notes and links for courses they are registered in, hand in assignments (a link and a note) before the deadline, and read marks and feedback.
+Lecturers use **Teaching** to add resources, create assignments, and mark submissions. Marked work is locked.
+
+![Learning on a phone](images/manual/m-learn.png)
+![Teaching](images/manual/d-teaching.png)
+
+### 15.4 Graduation documents (student)
+
+**Documents** shows your **graduation clearance** list: each item, who is responsible and whether it is cleared. Fees are checked automatically.
+Request a transcript, certificate or letter and choose digital, collect or courier. Follow the steps on the timeline; for courier you will see the tracking reference.
+Every issued document has a code and a QR. Anyone can check it on the public **Verify** page.
+If a request is refused, the message names what is missing, for example *Clearance is outstanding: Library*.
+
+![Documents](images/manual/m-documents.png)
+![Printable document with QR](images/manual/d-print.png)
+![Public verification](images/manual/d-verify.png)
+
+### 15.5 Help desk (student and office)
+
+Open **Help**, write your question and send it. Your ticket shows the date by which the office should reply. Office staff see a queue with **Reply overdue** flags.
+
+![Help on a phone](images/manual/m-help.png)
+![Office tickets](images/manual/d-tickets.png)
+
+### 15.6 Registrar: grading, clearance and requests
+
+* **Grading:** set grade letters, minimum scores and points, and the degree classes. Incoherent scales are refused. Existing grades are not changed.
+* **Clearance:** define the items and the office for each, then clear students as they finish.
+* **Document requests:** open the desk, approve, mark ready, dispatch with a tracking reference, complete or revoke.
+
+![Grading](images/manual/d-grading.png)
+![Desk](images/manual/d-desk.png)
+![Clearance](images/manual/d-clearance.png)
+
+### 15.7 Administrator and finance
+
+* **Settings:** choose **semester** or **trimester**, the retake policy, graduation credits and minimum CGPA, PRN validity, payment instructions, delivery options and the help-desk reply hours. You cannot return to semesters while a third term exists.
+* **Payment channels (finance):** add a bank or mobile-money partner. The key is shown **once**; copy it then. Revoke it to stop the partner.
+* **Payments:** record a payment by PRN when a bank sends a list instead of using the API.
+
+![Settings](images/manual/d-settings.png)
+![Channels](images/manual/d-channels.png)
+![Payments by PRN](images/manual/d-payments-prn.png)
 
 ---
 

@@ -38,7 +38,9 @@ Student information systems (SIS) hold the core records of a university: who was
 the marks they earned and the fees they paid. Universities differ in how they are organised and in the rules they follow, yet many
 systems fix one structure and one set of rules in the software. This project proposes, builds and evaluates a **multi-tenant,
 web-based SIS in which each university configures its own hierarchy, roles, rules and approval chains**, and in which routine
-official steps are automated while personal student choices stay with the student.
+official steps are automated while personal student choices stay with the student. The system also treats **graduates' access to their own records** as a design problem: payments
+by student-generated Payment Reference Numbers (PRNs) that post automatically, a registrar-owned grading and CGPA policy, semester or trimester calendars, course resources and assignments, and
+certificate and transcript requests with a visible clearance checklist, tracking and public verification of issued documents.
 
 The work follows design science research. It combines a focused literature review and requirements study, an iterative implementation
 (Django, PostgreSQL, React), and a mixed evaluation: automated tests for correctness and tenant isolation, scenario walkthroughs for
@@ -118,6 +120,10 @@ and rules, and that automates routine official processes safely.
 | O3 | Implement admissions, registration, results, fees, approvals, automation and Google Workspace sign-in | Working system; every functional requirement covered by a test |
 | O4 | Implement and verify isolation between universities | Cross-tenant tests all pass |
 | O5 | Evaluate correctness, security properties and usability; host a demonstration | Test results; SUS score; public demo |
+| O6 | Let the registrar define the grading scale, degree classes and CGPA rules, and the administrator choose a semester or trimester calendar | Scenarios S9 and S10 run without code change |
+| O7 | Let students generate PRNs and pay through bank or mobile-money channels so that payments post automatically and safely | Idempotent channel API; tests for amount, expiry, replay and revoked keys |
+| O8 | Make graduation documents transparent: clearance checklist, tracked requests, delivery options, a help desk and public verification | Scenarios S11 to S13; analysis in `STUDENT_FEEDBACK_ANALYSIS.md` |
+| O9 | Give students access to their course resources, assignments and marks | Students see only courses they are registered in; lecturers mark and students are notified |
 
 ## 1.4 Research questions
 
@@ -127,6 +133,9 @@ and rules, and that automates routine official processes safely.
 * **RQ4.** Which routine processes can be automated without taking away decisions that belong to students or weakening record integrity?
 * **RQ5.** Does a schema-per-tenant design give adequate isolation at an affordable running cost on free-tier infrastructure?
 * **RQ6.** Is the resulting system usable on a phone by students and staff, judged against the SUS benchmark?
+* **RQ7.** Can grading, CGPA and academic-calendar rules (scale, degree classes, retake policy, semesters or trimesters) be owned by the registrar and administrator as data?
+* **RQ8.** Does a student-generated, amount-specific PRN with an idempotent partner API allow payments to post automatically without double counting?
+* **RQ9.** Do a visible clearance checklist, request tracking, delivery options, a help desk and verifiable documents remove the information gaps that leave graduates waiting without answers?
 
 ## 1.5 Working propositions
 
@@ -140,13 +149,16 @@ The project does not test statistical hypotheses; it examines propositions throu
 | P4. Automation limited to official steps is safe | Failures logged; no personal choice automated | An automated step changes a student's own choice |
 | P5. Schema per tenant isolates data | No cross-tenant read in tests | Any cross-tenant read |
 | P6. The system is usable on phones | Mean SUS at or above 68 | Mean SUS below 68 |
+| P7. Grading and calendar policy can be data owned by the registrar | Scale, classes, retake policy and trimesters changed with no code change; CGPA follows | A rule change needs a code change |
+| P8. PRN payments can post automatically and safely | Replays, wrong amounts, expired and revoked keys all handled in tests | A payment counted twice or accepted for the wrong amount |
+| P9. Transparency features remove avoidable waiting | A held graduate can see which item holds them and every status change | A hold or status that the student cannot see |
 
 ## 1.6 Scope and limitations
 
 **In scope:** configurable hierarchy; roles, scope, assistants and delegation; per-university settings and grading scale; admissions; course catalogue, curriculum, offerings, timetable and registration;
-marks, approval and transcripts; fee categories, invoices and manually recorded payments; approval chains; automation rules; Google Workspace sign-in; a mobile-first web interface; automated tests; a hosted demonstration.
+marks, approval and transcripts; a registrar-owned grading scale, degree classes and retake policy; a semester or trimester calendar with CGPA; fee categories, invoices, student-generated PRNs, partner payment channels and manually recorded payments; course resources and assignments; graduation clearance, document requests with tracking and public verification; a help desk; approval chains; automation rules; Google Workspace sign-in; a mobile-first web interface; automated tests; a hosted demonstration.
 
-**Out of scope:** automatic creation of Google accounts and directory synchronisation (needs the university's Google administrator); payment gateways; a native mobile app; timetable optimisation;
+**Out of scope:** automatic creation of Google accounts and directory synchronisation (needs the university's Google administrator); live contracts with banks or mobile-money providers (the partner API is built and tested against a sandbox, not against a live provider); digital signatures on QR codes; file uploads (resources and submissions are links); a native mobile app; timetable optimisation;
 exam scheduling; integration with national regulators.
 
 **Limitations.** The evaluation uses a demonstration university and a small group of volunteer users, not a production deployment. Usability findings will be indicative, not conclusive.
@@ -308,6 +320,14 @@ flowchart LR
     Adm((Administrator)) --> UC9[Define structure, roles, rules]
     Adm --> UC10[Configure approval chains]
     Adm --> UC11[Manage automation rules]
+    Stu --> UC14[Generate a PRN and pay]
+    Stu --> UC15[Follow resources and assignments]
+    Stu --> UC16[Request transcript or certificate and track it]
+    Stu --> UC17[Open a help-desk ticket]
+    Reg((Registrar)) --> UC18[Define grading scale and degree classes]
+    Reg --> UC19[Clear students and move document requests along]
+    Bank((Bank or mobile-money partner)) --> UC20[Validate PRN and report payment]
+    Anyone((Anyone)) --> UC21[Verify a document by code]
     Sys((System)) --> UC12[Invoice on admission]
     Sys --> UC13[Enrol core courses once cleared]
 ```
@@ -328,6 +348,16 @@ flowchart LR
 | US10 | Registrar | newly admitted students to be invoiced automatically | Invoice appears; failure appears in the log |
 | US11 | Student | to keep control of personal choices | Electives and retakes are never auto-chosen |
 | US12 | Administrator | to know who may approve what | Chains are visible and editable |
+| US13 | Registrar | to define the grading scale and degree classes | An incoherent scale is refused; recorded grades do not change |
+| US14 | Administrator | to choose semesters or trimesters | Term numbers follow the choice; switching back is refused while a third term exists |
+| US15 | Registrar | to decide which attempt of a repeated course counts for the CGPA | Latest, best and all give different CGPAs |
+| US16 | Student | to generate a PRN for part or all of my invoice | The PRN has an exact amount and an expiry; a new PRN replaces the old |
+| US17 | Bank partner | to validate a PRN and report payment safely | Wrong amounts, expired PRNs and revoked keys are refused; a repeated notice returns the first receipt |
+| US18 | Student | to see resources and hand in assignments for my courses only | Unregistered students see nothing; marked work is locked |
+| US19 | Graduate | to see what is holding my certificate | The message names each outstanding clearance item and the office responsible |
+| US20 | Graduate | to follow my request and receive the document where I live | Timeline, courier tracking reference and delivery options |
+| US21 | Employer or school | to check a document is genuine | A public code check returns name, programme and validity, and says if withdrawn |
+| US22 | Student | to get an answer within a known time | Ticket deadline shown; overdue tickets flagged for the office |
 
 ## 4.3 Architecture
 
@@ -348,6 +378,46 @@ flowchart LR
     AP --> DB
     AU --> DB
     G[Google sign-in] -. ID token .-> X
+```
+
+## 4.3a Process model: PRN payment
+
+```mermaid
+sequenceDiagram
+    participant S as Student
+    participant SIS as SIS
+    participant B as Bank or mobile-money partner
+    S->>SIS: Generate PRN (amount, optional)
+    SIS-->>S: PRN, exact amount, expiry
+    S->>B: Pay exactly that amount, quoting the PRN
+    B->>SIS: GET channel/prn (validate)
+    SIS-->>B: Payer name, amount, expiry
+    B->>SIS: POST channel/payments (PRN, amount, reference)
+    SIS->>SIS: Record payment, mark PRN paid, notify, run automation
+    SIS-->>B: Receipt (repeat of the same notice returns the same receipt)
+    SIS-->>S: Receipt and updated balance
+```
+
+Design choices: the PRN carries a Luhn check digit so a typing error is rejected before money moves; each PRN is for one amount and expires; a new PRN cancels the previous unpaid one;
+partner keys are stored only as hashes and can be revoked; the partner API is idempotent on the partner's own reference.
+
+## 4.3b Process model: graduation documents
+
+```mermaid
+flowchart TD
+    A[Graduate requests document] --> B{Certificate?}
+    B -- yes --> C{Credits and CGPA meet the rules?}
+    C -- no --> X1[Refused: shows credits and CGPA needed]
+    C -- yes --> D{All clearance items cleared?}
+    D -- no --> X2[Refused: names each outstanding item and office]
+    D -- yes --> E[Approval chain]
+    B -- no --> E
+    E -- rejected --> X3[Rejected with reason, student notified]
+    E -- approved --> F[Document issued with code and QR]
+    F --> G{Delivery}
+    G -- digital --> H[Ready now]
+    G -- collect --> I[Ready, then handed over]
+    G -- courier --> J[Dispatched with tracking reference, then delivered]
 ```
 
 ## 4.4 Process model: from admission to enrolled student
@@ -439,6 +509,12 @@ Each functional requirement is linked to its tests in [`RESEARCH.md`](RESEARCH.m
 | S6 | Fee clearance 50% versus 100% | Registration opens at the university's percentage |
 | S7 | Marks split 30/70 instead of 40/60 | Limits follow the university's setting |
 | S8 | Automation rule fails (no fee structure) | Admission still succeeds; failure appears in the log |
+| S9 | Registrar replaces a 5-point scale with a 4-point scale | New marks use it; recorded grades unchanged; a scale with a gap is refused |
+| S10 | University switches from semesters to trimesters | Term 3 accepted; transcript names terms "Trimester"; CGPA unchanged in method |
+| S11 | Student pays part by PRN, then the rest | Two receipts; balance falls; core courses enrol once the clearance percentage is met |
+| S12 | Graduate has paid but the library has not cleared them | Certificate request refused with the item named; once cleared the request proceeds |
+| S13 | Courier delivery of a letter | Request needs an address; dispatch needs a tracking reference; student sees both |
+| S14 | A ticket goes unanswered past the deadline | Flagged overdue in the office queue |
 
 ## 5.4 Usability evaluation
 
@@ -540,6 +616,9 @@ Branch workflow (`dev` for work, `main` for reviewed releases); local checks bef
   and gives data subjects rights, including access, prevention of processing, **rights in relation to automated decision-taking** (section 27), and rectification or erasure (section 28).
   The design responds by: limiting access by role and unit; recording approval decisions; and keeping **decisions about marks and student status with people**, using automation only for routine steps that follow stated rules.
   Legal review would be required before a real deployment.
+* **Third-party material.** A real group-chat export was used only as informal requirements evidence. It is anonymised: no names, numbers, institution or quotations appear in the repository (`STUDENT_FEEDBACK_ANALYSIS.md`). It is one-sided and is not used to make claims about any institution.
+* **Payments.** The system never stores card or account numbers. Partner keys are hashed. The sandbox payment button exists for demonstration only and is off unless the server is configured for it.
+* **Public verification.** The public check returns only name, programme, classification, issue date and validity (data minimisation); it is rate limited.
 * **Participants.** Informed consent (Appendix C); voluntary participation; right to withdraw; anonymous reporting; no collection of unnecessary personal data.
 * **Permission.** Interviews with university staff need permission from the department and supervisor before they start.
 * **Fairness and inclusion.** Mobile-first design, plain language and low-bandwidth consideration so that students without a computer can use the system.
@@ -555,7 +634,8 @@ Branch workflow (`dev` for work, `main` for reviewed releases); local checks bef
 | Design knowledge | A documented model that combines a configurable hierarchy, scoped roles, approval chains with separation of duty and limited automation |
 | Evidence | Test results, scenario outcomes and a usability score, with limits stated |
 | Practice | Guidance on what a university can and cannot configure; a deployment recipe using free tiers |
-| Future work | Payment gateways, Google directory sync, audit exports, reports, offline-first mobile app |
+| Design knowledge (extended) | Registrar-owned grading and calendar policy; a PRN model with an idempotent partner API; a transparency model (clearance, tracking, help desk, verification) for graduate documents |
+| Future work | Live payment partners, signed QR codes and open credential formats, cohort status board and announcements, Google directory sync, audit exports, reports, offline-first mobile app |
 
 ---
 

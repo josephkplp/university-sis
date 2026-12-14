@@ -40,6 +40,38 @@ Errors return `{"detail": "...", "code": "..."}`.
 
 `/fee-categories/`, `/fee-structures/`, `/invoices/` (`POST /invoices/issue/`, `POST /invoices/{id}/payments/`).
 
+## Grading and terms (registrar)
+
+`/grade-bands/` (`PUT /grade-bands/replace/` replaces the whole scale after validation), `/degree-classes/` (`PUT .../replace/`). Needs `grading.manage`.
+Settings `academics.term_system` (semester or trimester), `grading.retake_policy`, `graduation.required_credits`, `graduation.min_cgpa` are changed by `PATCH /settings/`.
+
+## PRN payments
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/me/invoices/{id}/prn/` | Student generates a PRN for an amount (default: balance). Cancels the earlier pending PRN. |
+| GET | `/me/payment-info/` | Instructions and channels to show the student. |
+| POST | `/me/prn/{prn}/sandbox-pay/` | **Demo only**; works only when `PAYMENTS_SANDBOX=1`. |
+| GET | `/channel/prn/{prn}/` | Partner validates a PRN. Header `Authorization: Channel <key>`. |
+| POST | `/channel/payments/` | Partner reports a payment (`prn`, `amount`, `reference`). Idempotent on `reference`. Errors: `bad_prn`, `unknown_prn`, `prn_paid`, `prn_replaced`, `prn_expired`, `wrong_amount`. |
+| POST | `/payments/by-prn/`, GET `/payments/prn/{prn}/` | Finance records or looks up a PRN payment by hand. |
+| | `/payment-channels/` | Create (key shown once), list, `DELETE` to revoke. Needs `channels.manage`. |
+
+## Learning
+
+`/resources/`, `/assignments/` (`POST .../submit/`, `GET .../submissions/`), `POST /submissions/{id}/mark/`, `GET /me/work/`.
+
+## Graduation documents and support
+
+| Path | Purpose |
+| --- | --- |
+| `/clearance-items/`, `GET /clearance/`, `POST /clearance/set/` | Define items; clear or reopen a student's item. Needs `clearance.manage`. |
+| `GET /me/clearance/` | Student's checklist, credits, CGPA and eligibility. |
+| `/me/document-requests/`, `/me/documents/` | Student requests and issued documents. |
+| `/document-requests/` (`POST .../advance/`), `POST /documents/{id}/revoke/` | Office handling. Needs `documents.manage`. |
+| `GET /verify/{code}/` | **Public**, throttled (30/min). Returns name, programme, classification, issue date, validity. |
+| `/me/tickets/` (`POST .../reply/`), `/tickets/` (`POST .../reply/`) | Help desk. Staff need `tickets.handle`. |
+
 ## Configuration
 
 | Path | Purpose |
@@ -61,3 +93,7 @@ Errors return `{"detail": "...", "code": "..."}`.
 | `fees.view`, `fees.manage`, `payments.record` | See, set up and record fees |
 | `requests.create`, `approvals.act` | Start requests; decide approval steps |
 | `users.manage`, `roles.manage`, `settings.manage` | University administration |
+| `grading.manage` | Grading scale, degree classes, retake policy, graduation rules |
+| `clearance.manage`, `documents.manage` | Clear students; handle and revoke document requests |
+| `tickets.handle` | Answer help-desk tickets |
+| `channels.manage` | Create and revoke payment partner channels |

@@ -1,5 +1,5 @@
 /** Set-up: the rules each university decides for itself. */
-import { Button, Card, CardContent, FormControlLabel, Stack, Switch, TextField, Typography } from "@mui/material";
+import { Button, Card, CardContent, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import { errorText, useSaveSettingsMutation, useSettingsQuery } from "../api/api";
 import { Async, Page } from "../components/Page";
@@ -8,6 +8,12 @@ import { useToast } from "../components/Toast";
 type Values = Record<string, unknown>;
 
 /** Show list values as comma text and parse them back on save. */
+/** Settings that are a fixed choice rather than free text. */
+const CHOICES: Record<string, { value: string; label: string }[]> = {
+  "academics.term_system": [{ value: "semester", label: "Semesters (2 per year)" }, { value: "trimester", label: "Trimesters (3 per year)" }],
+  "grading.retake_policy": [{ value: "latest", label: "Latest attempt" }, { value: "best", label: "Best attempt" }, { value: "all", label: "Every attempt" }],
+};
+
 const toText = (v: unknown) => (Array.isArray(v) ? v.join(", ") : String(v));
 
 export default function SettingsPage() {
@@ -39,6 +45,11 @@ export default function SettingsPage() {
               <Stack key={key} spacing={0.5}>
                 {typeof info.default === "boolean" ? (
                   <FormControlLabel control={<Switch checked={Boolean(values[key])} onChange={(e) => setValues({ ...values, [key]: e.target.checked })} />} label={info.description} />
+                ) : CHOICES[key] ? (
+                  <TextField select label={info.description} value={String(values[key] ?? "")} onChange={(e) => setValues({ ...values, [key]: e.target.value })}
+                    helperText={key === "academics.term_system" ? "Terms are numbered 1-2 (semesters) or 1-3 (trimesters). CGPA is worked out across all terms." : undefined}>
+                    {CHOICES[key].map((c) => <MenuItem key={c.value} value={c.value}>{c.label}</MenuItem>)}
+                  </TextField>
                 ) : (
                   <TextField label={info.description} value={toText(values[key] ?? "")} onChange={(e) => setValues({ ...values, [key]: e.target.value })}
                     helperText={`Default: ${toText(info.default)} · ${key}`} />

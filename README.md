@@ -154,10 +154,17 @@ npm install
 npm run dev                               # http://localhost:5173
 ```
 
+## New in this version
+
+* **Registrar-owned grading:** scale, degree classes and retake policy; **semester or trimester** calendar; **CGPA** and classification follow the rules.
+* **Students pay with a PRN** they generate themselves (part or full amount); partners report payments; receipts and balances update at once.
+* **Learning:** course resources, assignments, hand-in, marking and marks in one place.
+* **Graduation without waiting in the dark:** clearance checklist that names what is outstanding, document requests with tracking and courier delivery, verifiable QR documents, and a help desk with reply deadlines.
+
 ## Quality: tests and checks
 
 ```bash
-cd backend  && ./scripts/check.sh         # lint, system check, migrations, 49 tests
+cd backend  && ./scripts/check.sh         # lint, system check, migrations, all tests
 cd frontend && npm run typecheck && npm test && npm run build
 ```
 
@@ -172,6 +179,7 @@ segregation of duties), automation (including failures), registration rules and 
 | --- | --- |
 | [`docs/PROJECT_PROPOSAL.md`](docs/PROJECT_PROPOSAL.md) | The academic proposal: problem, objectives, method, plan |
 | [`docs/RESEARCH.md`](docs/RESEARCH.md) | Literature review and requirements analysis |
+| [`docs/STUDENT_FEEDBACK_ANALYSIS.md`](docs/STUDENT_FEEDBACK_ANALYSIS.md) | Anonymised analysis of graduates' document problems and how the system answers them |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Design, data model, security |
 | [`docs/API.md`](docs/API.md) | Endpoints and permission codes |
 | [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) | Full user manual with screenshots, by role |
@@ -185,7 +193,9 @@ This is a student project, built to learn and to be examined. Please read it as 
 
 * Creating Google Workspace accounts, syncing the Google directory and Classroom need the
   university's Google administrator and are **not implemented**. Sign-in with existing accounts is.
-* Payments are **recorded by finance staff**. There is no mobile-money or bank integration yet.
+* Students generate **PRNs** and partner channels (bank, mobile money) can validate and report payments through the API, but **no live provider is connected**.
+  The "simulate the bank payment" button exists for demonstration only and works only when `PAYMENTS_SANDBOX=1` (backend) and `VITE_PAYMENTS_SANDBOX=1` (frontend) are set. Keep both off in production.
+* Resources and assignment submissions are **links**, not file uploads. QR codes point to a public verification page; they are not cryptographically signed.
 * The demo runs on free hosting: the first request after a quiet period can take about a minute
   while the server wakes up.
 * No formal security audit has been done. See `docs/ARCHITECTURE.md` for what was and was not considered.

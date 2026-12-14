@@ -49,15 +49,75 @@ export interface ResultRow {
   letter: string; status: string; return_note: string;
 }
 export interface TranscriptCourse {
-  course_code: string; course_title: string; credits: number; total: string; letter: string; passed: boolean;
+  course_code: string; course_title: string; credits: number; total: string; letter: string; points: string;
+  passed: boolean; counted: boolean;
 }
 export interface Transcript {
   student_number: string; name: string; programme: string; cgpa: string; credits_earned: number;
-  semesters: { semester: string; gpa: string; courses: TranscriptCourse[] }[];
+  classification: string; term_system: "semester" | "trimester"; retake_policy: "latest" | "best" | "all";
+  terms: { term: string; year_label: string; number: number; gpa: string; courses: TranscriptCourse[] }[];
+  years: { year_label: string; gpa: string }[];
+}
+export interface Payment { id: number; receipt_no: string; amount: string; method: string; reference: string; received_at: string }
+export interface Reference {
+  id: number; invoice: number; prn: string; amount: string; status: string; status_label: string;
+  expired: boolean; expires_at: string; created_at: string; paid_at: string | null;
 }
 export interface Invoice {
   id: number; student: number; student_number: string; semester: number;
   amount: string; paid: string; balance: string; due_date: string | null;
+  active_prn: Reference | null; payments: Payment[];
+}
+export interface GradeBand { id?: number; letter: string; min_score: string | number; points: string | number; is_pass: boolean }
+export interface DegreeClass { id?: number; name: string; min_cgpa: string | number }
+export interface Channel {
+  id: number; name: string; kind: string; key_prefix: string; is_active: boolean; created_at: string;
+  last_used_at: string | null; key?: string;
+}
+export interface Resource { id: number; offering: number; title: string; description: string; kind: string; url: string; created_at: string }
+export interface Submission {
+  id: number; assignment: number; student_number: string; student_name: string; text: string; url: string;
+  submitted_at: string; is_late: boolean; score: string | null; feedback: string; graded_at: string | null;
+}
+export interface AssignmentItem {
+  id: number; offering: number; title: string; instructions: string; due_at: string | null; max_score: string;
+  my_submission: Submission | null; submission_count: number;
+}
+export interface WorkBlock {
+  offering: number; course_code: string; course_title: string; semester: string;
+  resources: Resource[]; assignments: AssignmentItem[];
+}
+export interface ClearanceRow {
+  code: string; name: string; description: string; cleared: boolean; auto: boolean; note: string; office: string;
+}
+export interface Eligibility {
+  earned_credits: number; required_credits: number; cgpa: string; min_cgpa: string; eligible: boolean; classification: string;
+}
+export interface ClearanceInfo {
+  clearance: { items: ClearanceRow[]; all_cleared: boolean }; eligibility: Eligibility;
+  student_number?: string; name?: string;
+}
+export interface IssuedDoc {
+  id: number; code: string; printed_code: string; kind: string; kind_label: string; issued_at: string;
+  revoked: boolean; revoked_reason: string;
+  snapshot: {
+    name: string; student_number: string; programme: string; cgpa: string; classification: string;
+    credits_earned: number; issued_on: string; transcript?: Transcript;
+  };
+}
+export interface DocRequest {
+  id: number; student_number: string; student_name: string; kind: string; kind_label: string; delivery: string;
+  delivery_label: string; address: string; status: string; status_label: string; tracking_ref: string; note: string;
+  events: { status: string; note: string; at: string }[]; document: IssuedDoc | null; created_at: string;
+}
+export interface VerifyResult {
+  valid: boolean; revoked_reason: string; kind: string; name: string; programme: string; classification: string;
+  cgpa: string | null; issued_on: string; code: string;
+}
+export interface TicketItem {
+  id: number; student_number: string; student_name: string; category: string; category_label: string; subject: string;
+  status: string; status_label: string; created_at: string; first_response_at: string | null; respond_by: string; overdue: boolean;
+  messages: { id: number; author_name: string; from_staff: boolean; body: string; created_at: string }[];
 }
 export interface StudentRow {
   id: number; student_number: string; full_name: string; email: string;

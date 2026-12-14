@@ -25,6 +25,10 @@ export const theme = createTheme({
     button: { textTransform: "none", fontWeight: 600 },
   },
   components: {
+    // Printing a document prints only the document (the dialog's #printable block).
+    MuiCssBaseline: {
+      styleOverrides: `@media print { body * { visibility: hidden; } #printable, #printable * { visibility: visible; } #printable { position: absolute; left: 0; top: 0; width: 100%; } }`,
+    },
     MuiButton: { defaultProps: { disableElevation: true } },
     MuiCard: {
       defaultProps: { variant: "outlined" },
