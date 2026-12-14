@@ -16,7 +16,7 @@ from approvals.services import seed_default_flows
 from automation.services import seed_default_rules
 from courses.models import Course, Offering
 from fees.services import seed_default_category
-from results.services import seed_default_grade_bands
+from results.services import seed_default_degree_classes, seed_default_grade_bands
 
 PASSWORD = "S3cure-pass-123"
 
@@ -52,6 +52,7 @@ class SISTestCase(TenantTestCase):
         self.client = TenantClient(self.tenant)
         seed_default_roles()
         seed_default_grade_bands()
+        seed_default_degree_classes()
         seed_default_category()
         seed_default_flows()
         seed_default_rules()

@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from .models import GradeBand, Result
+from .models import DegreeClass, GradeBand, Result
 
 
 class GradeBandSerializer(serializers.ModelSerializer):
@@ -12,6 +12,16 @@ class GradeBandSerializer(serializers.ModelSerializer):
         """All fields."""
 
         model = GradeBand
+        fields = "__all__"
+
+
+class DegreeClassSerializer(serializers.ModelSerializer):
+    """A classification threshold."""
+
+    class Meta:
+        """All fields."""
+
+        model = DegreeClass
         fields = "__all__"
 
 

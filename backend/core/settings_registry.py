@@ -55,6 +55,57 @@ def _boolean(value):
     return value
 
 
+def _choice(*options):
+    """Return a validator accepting exactly one of ``options``."""
+
+    def check(value):
+        if value not in options:
+            raise DomainError(f"Choose one of: {', '.join(options)}.", "bad_setting")
+        return value
+
+    return check
+
+
+def _text(value):
+    """Validate a short free-text value (empty allowed)."""
+    if not isinstance(value, str) or len(value) > 1000:
+        raise DomainError("Provide text of at most 1000 characters.", "bad_setting")
+    return value.strip()
+
+
+def _term_system(value):
+    """Validate the teaching-term system and refuse a switch that would orphan existing terms.
+
+    A university on *trimesters* has terms numbered 1-3. It cannot go back to
+    *semesters* (1-2) while a third term still exists.
+    """
+    _choice("semester", "trimester")(value)
+    if value == "semester":
+        from academics.models import Semester  # lazy: tenant app
+
+        if Semester.objects.filter(number__gt=2).exists():
+            raise DomainError(
+                "A term numbered 3 already exists, so the university cannot switch back to semesters.",
+                "bad_setting",
+            )
+    return value
+
+
+def _delivery_options(value):
+    """Validate the list of ways a document can be delivered."""
+    cleaned = _string_list(value)
+    unknown = sorted(set(cleaned) - {"download", "collect", "courier"})
+    if unknown:
+        raise DomainError("Delivery options can be download, collect or courier.", "bad_setting")
+    return cleaned
+
+
+#: Settings the registrar may change (they hold ``grading.manage``); all others need ``settings.manage``.
+GRADING_KEYS = frozenset(
+    {"marks.coursework_max", "marks.exam_max", "grading.retake_policy", "graduation.required_credits",
+     "graduation.min_cgpa"}
+)
+
 # key -> (default, validator, human description)
 DEFINITIONS = {
     "marks.coursework_max": (40, _number(1, 100), "Maximum coursework mark"),
@@ -66,6 +117,29 @@ DEFINITIONS = {
         _string_list,
         "Kinds of course registration a student can choose",
     ),
+    "academics.term_system": (
+        "semester",
+        _term_system,
+        "Teaching year is split into semesters (2) or trimesters (3)",
+    ),
+    "grading.retake_policy": (
+        "latest",
+        _choice("latest", "best", "all"),
+        "Which attempt of a repeated course counts towards the CGPA (latest, best or all)",
+    ),
+    "graduation.required_credits": (0, _number(0, 1000), "Credits a student must earn to receive a certificate (0 = not checked)"),
+    "graduation.min_cgpa": (0, _number(0, 10), "Minimum CGPA to receive a certificate (0 = not checked)"),
+    "fees.payment_instructions": (
+        "Pay the invoice amount at any partner bank or mobile-money agent and quote your PRN.",
+        _text,
+        "Text shown to students under their PRN",
+    ),
+    "documents.delivery_options": (
+        ["download", "collect", "courier"],
+        _delivery_options,
+        "Ways a graduate can receive a document (download, collect, courier)",
+    ),
+    "support.response_hours": (48, _number(1, 720), "Hours within which the office should first reply to a help-desk ticket"),
     "students.number_format": ("{year}/{programme}/{seq:04d}", _number_format, "Student number template"),
 }
 

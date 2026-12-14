@@ -15,16 +15,40 @@ from courses.models import Registration
 from courses.views import current_student
 
 from . import services
-from .models import GradeBand, Result
-from .serializers import GradeBandSerializer, MarksSerializer, ResultSerializer
+from .models import DegreeClass, GradeBand, Result
+from .serializers import DegreeClassSerializer, GradeBandSerializer, MarksSerializer, ResultSerializer
 
 
 class GradeBandViewSet(GlobalConfigViewSet):
-    """The grading scale: readable by all signed-in users, edited with university-wide ``settings.manage``."""
+    """The grading scale: readable by all signed-in users, edited by the registrar (``grading.manage``).
+
+    Prefer ``PUT /api/grade-bands/replace/``: it saves the whole scale at once
+    and checks it is coherent (no gaps, points never rising as scores fall).
+    """
 
     queryset = GradeBand.objects.all()
     serializer_class = GradeBandSerializer
-    write_perm = "settings.manage"
+    write_perm = "grading.manage"
+
+    @action(detail=False, methods=["put"])
+    def replace(self, request):
+        """Replace the whole scale with ``{"bands": [...]}``."""
+        bands = services.replace_grade_scale(request.data.get("bands", []))
+        return Response(GradeBandSerializer(bands, many=True).data)
+
+
+class DegreeClassViewSet(GlobalConfigViewSet):
+    """Degree classes (First Class ...): readable by all, edited by the registrar."""
+
+    queryset = DegreeClass.objects.all()
+    serializer_class = DegreeClassSerializer
+    write_perm = "grading.manage"
+
+    @action(detail=False, methods=["put"])
+    def replace(self, request):
+        """Replace all classes with ``{"classes": [...]}``."""
+        rows = services.replace_degree_classes(request.data.get("classes", []))
+        return Response(DegreeClassSerializer(rows, many=True).data)
 
 
 class ResultViewSet(viewsets.ReadOnlyModelViewSet):

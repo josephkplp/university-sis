@@ -26,6 +26,27 @@ class GradeBand(models.Model):
         return f"{self.letter} (>= {self.min_score})"
 
 
+class DegreeClass(models.Model):
+    """A classification awarded for a cumulative GPA (e.g. "First Class" from 4.40).
+
+    Each university defines its own list. The class of a student is the one
+    with the highest ``min_cgpa`` that is still <= their CGPA.
+    """
+
+    name = models.CharField(max_length=60, unique=True)
+    min_cgpa = models.DecimalField(max_digits=4, decimal_places=2, unique=True)
+
+    class Meta:
+        """Highest class first."""
+
+        ordering = ["-min_cgpa"]
+        verbose_name_plural = "degree classes"
+
+    def __str__(self):
+        """Return name and threshold."""
+        return f"{self.name} (>= {self.min_cgpa})"
+
+
 class Result(models.Model):
     """Marks for one registration, moving draft -> submitted -> approved.
 

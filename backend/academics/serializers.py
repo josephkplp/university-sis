@@ -49,7 +49,14 @@ class SemesterSerializer(serializers.ModelSerializer):
         read_only_fields = ("is_current",)
 
     def validate(self, attrs):
-        """Ensure the semester ends after it starts."""
+        """Ensure the term ends after it starts and its number fits the university's term system."""
+        from core.settings_registry import get_setting  # lazy: avoids an import cycle
+
+        number = attrs.get("number", getattr(self.instance, "number", None))
+        terms = 3 if get_setting("academics.term_system") == "trimester" else 2
+        if number is not None and not 1 <= number <= terms:
+            word = "trimesters" if terms == 3 else "semesters"
+            raise serializers.ValidationError(f"This university uses {word}: the number must be 1 to {terms}.")
         start = attrs.get("start_date", getattr(self.instance, "start_date", None))
         end = attrs.get("end_date", getattr(self.instance, "end_date", None))
         if start and end and end <= start:

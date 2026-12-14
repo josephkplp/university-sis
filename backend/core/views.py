@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from access.services import require_everywhere
 
 from .models import Notification
-from .settings_registry import all_settings, set_setting
+from .settings_registry import GRADING_KEYS, all_settings, set_setting
 
 
 class SettingsView(APIView):
@@ -22,8 +22,13 @@ class SettingsView(APIView):
         return Response(all_settings())
 
     def patch(self, request):
-        """Change one or more settings; each value is validated."""
-        require_everywhere(request.user, "settings.manage")
+        """Change one or more settings; each value is validated.
+
+        Mark limits, the retake policy and graduation thresholds belong to the
+        registrar (``grading.manage``); every other rule needs ``settings.manage``.
+        """
+        for key in request.data:
+            require_everywhere(request.user, "grading.manage" if key in GRADING_KEYS else "settings.manage")
         for key, value in request.data.items():
             set_setting(key, value)
         return Response(all_settings())

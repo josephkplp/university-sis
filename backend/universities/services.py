@@ -71,7 +71,7 @@ def provision_university(
     from approvals.services import seed_default_flows
     from automation.services import seed_default_rules
     from fees.services import seed_default_category
-    from results.services import seed_default_grade_bands
+    from results.services import seed_default_degree_classes, seed_default_grade_bands
 
     if University.objects.filter(schema_name=schema_name).exists():
         raise DomainError(f"Schema '{schema_name}' already exists.", "schema_taken")
@@ -96,6 +96,7 @@ def provision_university(
         with schema_context(schema_name):
             seed_default_roles()
             seed_default_grade_bands()
+            seed_default_degree_classes()
             seed_default_category()
             seed_default_flows()
             seed_default_rules()

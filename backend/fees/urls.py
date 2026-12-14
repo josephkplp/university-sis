@@ -9,8 +9,14 @@ router = DefaultRouter()
 router.register("fee-categories", views.FeeCategoryViewSet)
 router.register("fee-structures", views.FeeStructureViewSet)
 router.register("invoices", views.InvoiceViewSet)
+router.register("payment-channels", views.ChannelViewSet)
 
 urlpatterns = [
     path("me/invoices/", views.MyInvoicesView.as_view()),
+    path("me/payment-info/", views.MyPaymentInfoView.as_view()),
+    path("payments/by-prn/", views.PrnPaymentView.as_view()),
+    path("payments/prn/<str:prn>/", views.PrnLookupView.as_view()),
+    path("channel/prn/<str:prn>/", views.ChannelPrnView.as_view()),
+    path("channel/payments/", views.ChannelPaymentView.as_view()),
     path("", include(router.urls)),
 ]

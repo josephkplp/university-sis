@@ -74,7 +74,7 @@ class Programme(models.Model):
 
 
 class Semester(models.Model):
-    """A teaching term, e.g. "2026/2027 Semester 1".
+    """A teaching term, e.g. "2026/2027 Semester 1" (or "Trimester 1" on a three-term year).
 
     ``registration_open`` gates course registration. At most one semester can
     be ``is_current`` at a time (enforced by a database constraint).
@@ -99,8 +99,11 @@ class Semester(models.Model):
         ]
 
     def __str__(self):
-        """Return e.g. ``2026/2027 S1``."""
-        return f"{self.year_label} S{self.number}"
+        """Return e.g. ``2026/2027 S1`` (``T1`` when the university uses trimesters)."""
+        from core.settings_registry import get_setting  # lazy: avoids an import cycle
+
+        letter = "T" if get_setting("academics.term_system") == "trimester" else "S"
+        return f"{self.year_label} {letter}{self.number}"
 
 
 class Staff(models.Model):

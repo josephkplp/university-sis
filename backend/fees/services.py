@@ -1,15 +1,20 @@
 """Invoicing, payments and fee clearance."""
 
+import hashlib
+import secrets
 from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Sum
+from django.utils import timezone
 
 from academics.models import Student
 from core.exceptions import DomainError
+from core.notifications import notify
 from core.settings_registry import get_number
 
-from .models import FeeCategory, FeeStructure, Invoice, Payment
+from .models import FeeCategory, FeeStructure, Invoice, Payment, PaymentChannel
+from .prn import is_valid_prn
 
 DEFAULT_CATEGORY_CODE = "standard"
 
@@ -74,7 +79,7 @@ def issue_invoices_for_semester(semester, due_date=None):
 
 
 @transaction.atomic
-def record_payment(invoice, amount, method, reference, received_by):
+def record_payment(invoice, amount, method, reference, received_by=None, channel=None):
     """Record a payment; refuse non-positive, duplicate or over-payments.
 
     The invoice row is locked while checking the balance so two simultaneous
@@ -90,13 +95,76 @@ def record_payment(invoice, amount, method, reference, received_by):
     if amount > balance(invoice):
         raise DomainError("Payment is more than the outstanding balance.", "overpayment")
     payment = Payment.objects.create(
-        invoice=invoice, amount=amount, method=method, reference=reference, received_by=received_by
+        invoice=invoice, amount=amount, method=method, reference=reference,
+        received_by=received_by, channel=channel,
+    )
+    notify(
+        invoice.student.user,
+        "Payment received",
+        f"{amount:,.0f} received (receipt {receipt_number(payment)}). Balance: {balance(invoice):,.0f}.",
     )
 
     from automation.engine import emit  # lazy: automation depends on this app
 
     emit("payment.recorded", invoice.student, invoice=invoice, payment=payment)
     return payment
+
+
+def receipt_number(payment):
+    """Return the receipt number of ``payment``, e.g. ``RCT-000042``."""
+    return f"RCT-{payment.pk:06d}"
+
+
+def invoice_by_prn(prn):
+    """Return the invoice that ``prn`` identifies.
+
+    Raises:
+        DomainError: the PRN is malformed (bad check digit) or unknown.
+
+    """
+    prn = (prn or "").strip()
+    if not is_valid_prn(prn):
+        raise DomainError("This PRN is not valid. Check the digits and try again.", "bad_prn")
+    invoice = Invoice.objects.select_related("student__user", "student__programme__unit", "semester").filter(prn=prn).first()
+    if invoice is None:
+        raise DomainError("No invoice has this PRN.", "unknown_prn")
+    return invoice
+
+
+def record_payment_by_prn(prn, amount, method, reference, received_by=None, channel=None):
+    """Record a payment against the invoice named by ``prn``.
+
+    Returns ``(payment, created)``. When a *channel* repeats a notification it
+    already sent (same reference, same invoice, same amount) the earlier payment
+    is returned with ``created=False`` so retries are safe; the same reference
+    with different details is refused.
+    """
+    invoice = invoice_by_prn(prn)
+    existing = Payment.objects.filter(reference=reference).first()
+    if existing and channel is not None:
+        if existing.invoice_id == invoice.pk and existing.amount == Decimal(str(amount)):
+            return existing, False
+    return record_payment(invoice, amount, method, reference, received_by, channel), True
+
+
+def create_channel(name, kind):
+    """Create a payment channel and return ``(channel, secret_key)``; the key is not stored."""
+    key = "sis_" + secrets.token_urlsafe(24)
+    channel = PaymentChannel.objects.create(
+        name=name, kind=kind, key_prefix=key[:8], key_hash=hashlib.sha256(key.encode()).hexdigest()
+    )
+    return channel, key
+
+
+def authenticate_channel(key):
+    """Return the active channel owning ``key`` (and note its use), or raise ``forbidden``."""
+    digest = hashlib.sha256((key or "").encode()).hexdigest()
+    channel = PaymentChannel.objects.filter(key_hash=digest, is_active=True).first()
+    if channel is None:
+        raise DomainError("Unknown or revoked channel key.", "forbidden")
+    channel.last_used_at = timezone.now()
+    channel.save(update_fields=["last_used_at"])
+    return channel
 
 
 def fee_clearance(student, semester):

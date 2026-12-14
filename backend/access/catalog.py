@@ -20,7 +20,12 @@ PERMISSIONS = {
     "approvals.act": "Act on approval steps assigned to your role",
     "users.manage": "Create users and assign roles",
     "roles.manage": "Create and edit roles",
-    "settings.manage": "Change university settings, grading scale, approval chains and automation",
+    "settings.manage": "Change university settings, approval chains and automation",
+    "grading.manage": "Edit the grading scale, degree classes and mark limits",
+    "clearance.manage": "Clear students on graduation clearance items (limited to the item's office role)",
+    "documents.manage": "Process transcript, certificate and letter requests and issue verifiable documents",
+    "tickets.handle": "Answer and close student help-desk tickets",
+    "channels.manage": "Create and revoke bank / mobile-money payment channels",
 }
 
 # Starting roles seeded for a new university. They are ordinary roles: the
@@ -33,6 +38,7 @@ DEFAULT_ROLES = {
         [
             "structure.manage", "staff.view", "students.view", "students.manage", "admissions.manage",
             "marks.override", "results.view", "fees.view", "requests.create", "approvals.act",
+            "grading.manage", "clearance.manage", "documents.manage", "tickets.handle",
         ],
         False,
     ),
@@ -50,7 +56,7 @@ DEFAULT_ROLES = {
     "lecturer": ("Lecturer", ["marks.enter", "students.view"], False),
     "finance": (
         "Finance Officer",
-        ["fees.view", "fees.manage", "payments.record", "students.view"],
+        ["fees.view", "fees.manage", "payments.record", "students.view", "clearance.manage", "channels.manage"],
         False,
     ),
 }

@@ -3,6 +3,8 @@
 from django.conf import settings
 from django.db import models
 
+from .prn import generate_prn
+
 
 class FeeCategory(models.Model):
     """A group of students who pay the same fees (e.g. "Government sponsored", "Private", "International").
@@ -49,12 +51,49 @@ class Invoice(models.Model):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     due_date = models.DateField(null=True, blank=True)
     issued_at = models.DateTimeField(auto_now_add=True)
+    prn = models.CharField(
+        "Payment Reference Number", max_length=13, unique=True, null=True, blank=True, editable=False
+    )
 
     class Meta:
         """One invoice per student per semester."""
 
         constraints = [models.UniqueConstraint(fields=["student", "semester"], name="uniq_invoice")]
         ordering = ["-issued_at"]
+
+    def save(self, *args, **kwargs):
+        """Give a new invoice its PRN, retrying in the unlikely case of a clash."""
+        if not self.prn:
+            self.prn = generate_prn()
+            while Invoice.objects.filter(prn=self.prn).exists():
+                self.prn = generate_prn()
+        super().save(*args, **kwargs)
+
+
+class PaymentChannel(models.Model):
+    """A bank or mobile-money partner allowed to validate PRNs and report payments.
+
+    The secret key is shown once when the channel is created; only its SHA-256
+    hash is stored, so a leaked database does not leak working keys.
+    """
+
+    class Kind(models.TextChoices):
+        """Type of partner."""
+
+        BANK = "bank", "Bank"
+        MOBILE_MONEY = "mobile_money", "Mobile money"
+
+    name = models.CharField(max_length=100, unique=True)
+    kind = models.CharField(max_length=14, choices=Kind.choices)
+    key_prefix = models.CharField(max_length=12)
+    key_hash = models.CharField(max_length=64, unique=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        """Return the channel name."""
+        return self.name
 
 
 class Payment(models.Model):
@@ -77,5 +116,8 @@ class Payment(models.Model):
     reference = models.CharField(max_length=100, unique=True)
     received_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    channel = models.ForeignKey(
+        PaymentChannel, null=True, blank=True, on_delete=models.SET_NULL, related_name="payments"
     )
     received_at = models.DateTimeField(auto_now_add=True)

@@ -3,7 +3,7 @@
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -12,15 +12,19 @@ from academics.views import GlobalConfigViewSet
 from access.mixins import UnitScopedWriteMixin
 from access.permissions import IsStudent, PermAccess, perm_required
 from access.services import require, scope_for
+from core.exceptions import DomainError
+from core.settings_registry import get_setting
 
 from . import services
-from .models import FeeCategory, FeeStructure, Invoice
+from .models import FeeCategory, FeeStructure, Invoice, PaymentChannel
 from .serializers import (
+    ChannelSerializer,
     FeeCategorySerializer,
     FeeStructureSerializer,
     InvoiceSerializer,
     PaymentInputSerializer,
     PaymentSerializer,
+    PrnPaymentInputSerializer,
 )
 
 
@@ -104,3 +108,117 @@ class MyInvoicesView(APIView):
         """List own invoices with paid and outstanding amounts."""
         qs = Invoice.objects.filter(student=request.user.student).select_related("student")
         return Response(InvoiceSerializer(qs, many=True).data)
+
+
+class MyPaymentInfoView(APIView):
+    """``GET /api/me/payment-info/`` - how a student pays: the university's own instructions."""
+
+    permission_classes = [IsStudent]
+
+    def get(self, request):
+        """Return the instructions text shown under the PRN."""
+        return Response({"instructions": get_setting("fees.payment_instructions")})
+
+
+class PrnPaymentView(APIView):
+    """``POST /api/payments/by-prn/`` - finance staff record a payment using the student's PRN."""
+
+    permission_classes = [IsAuthenticated, perm_required("payments.record")]
+
+    def post(self, request):
+        """Find the invoice by PRN and record the payment inside the staff member's scope."""
+        data = PrnPaymentInputSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        values = dict(data.validated_data)
+        invoice = services.invoice_by_prn(values.pop("prn"))
+        require(request.user, "payments.record", invoice.student.programme.unit)
+        payment = services.record_payment(invoice, received_by=request.user, **values)
+        return Response(PaymentSerializer(payment).data, status=201)
+
+
+class PrnLookupView(APIView):
+    """``GET /api/payments/prn/<prn>/`` - finance staff check what a PRN is for before taking money."""
+
+    permission_classes = [IsAuthenticated, perm_required("payments.record")]
+
+    def get(self, request, prn):
+        """Return the student, semester and balance behind ``prn``."""
+        invoice = services.invoice_by_prn(prn)
+        require(request.user, "payments.record", invoice.student.programme.unit)
+        return Response(_prn_summary(invoice))
+
+
+def _prn_summary(invoice):
+    """Return the minimum a bank teller needs to see: payer name, semester, amount and balance."""
+    return {
+        "prn": invoice.prn,
+        "payer": invoice.student.user.full_name,
+        "student_number": invoice.student.student_number,
+        "semester": str(invoice.semester),
+        "amount": str(invoice.amount),
+        "balance": str(services.balance(invoice)),
+    }
+
+
+class ChannelViewSet(viewsets.ModelViewSet):
+    """Bank and mobile-money channels (``channels.manage``): create (key shown once), list, revoke."""
+
+    queryset = PaymentChannel.objects.all().order_by("name")
+    serializer_class = ChannelSerializer
+    permission_classes = [IsAuthenticated, PermAccess]
+    read_perm = "channels.manage"
+    write_perm = "channels.manage"
+    http_method_names = ["get", "post", "delete", "head", "options"]
+
+    def create(self, request, *args, **kwargs):
+        """Create a channel and return its secret key once."""
+        data = self.get_serializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        channel, key = services.create_channel(data.validated_data["name"], data.validated_data["kind"])
+        body = ChannelSerializer(channel).data
+        body["key"] = key
+        return Response(body, status=201)
+
+    def perform_destroy(self, instance):
+        """Revoke instead of deleting so past payments keep their channel."""
+        instance.is_active = False
+        instance.save(update_fields=["is_active"])
+
+
+class _ChannelView(APIView):
+    """Base for the partner-facing API: no user login, ``Authorization: Channel <key>`` instead."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def channel(self, request):
+        """Authenticate the calling channel from its header."""
+        header = request.headers.get("Authorization", "")
+        scheme, _, key = header.partition(" ")
+        if scheme.lower() != "channel" or not key:
+            raise DomainError("Send 'Authorization: Channel <key>'.", "forbidden")
+        return services.authenticate_channel(key.strip())
+
+
+class ChannelPrnView(_ChannelView):
+    """``GET /api/channel/prn/<prn>/`` - the bank validates a PRN and learns the payer and balance."""
+
+    def get(self, request, prn):
+        """Return the PRN summary for an authenticated channel."""
+        self.channel(request)
+        return Response(_prn_summary(services.invoice_by_prn(prn)))
+
+
+class ChannelPaymentView(_ChannelView):
+    """``POST /api/channel/payments/`` - the bank reports a payment against a PRN (safe to retry)."""
+
+    def post(self, request):
+        """Record the payment; a repeated notification returns the first receipt with status 200."""
+        channel = self.channel(request)
+        data = PrnPaymentInputSerializer(data={**request.data, "method": channel.kind})
+        data.is_valid(raise_exception=True)
+        values = data.validated_data
+        payment, created = services.record_payment_by_prn(
+            values["prn"], values["amount"], channel.kind, values["reference"], channel=channel
+        )
+        return Response(PaymentSerializer(payment).data, status=201 if created else 200)

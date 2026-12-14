@@ -8,9 +8,9 @@ from django.utils import timezone
 
 from access.services import can
 from core.exceptions import DomainError
-from core.settings_registry import get_number
+from core.settings_registry import get_number, get_setting
 
-from .models import GradeBand, Result
+from .models import DegreeClass, GradeBand, Result
 
 _TWO = Decimal("0.01")
 
@@ -36,6 +36,96 @@ def seed_default_grade_bands():
         GradeBand.objects.create(
             letter=letter, min_score=Decimal(minimum), points=Decimal(points), is_pass=is_pass
         )
+
+
+# Example classification on the 5-point scale; each university edits its own.
+DEFAULT_CLASSES = [("First Class", "4.40"), ("Second Class Upper", "3.60"), ("Second Class Lower", "2.80"), ("Pass", "2.00")]
+
+
+def seed_default_degree_classes():
+    """Create the example degree classes in the current schema if none exist."""
+    if DegreeClass.objects.exists():
+        return
+    for name, minimum in DEFAULT_CLASSES:
+        DegreeClass.objects.create(name=name, min_cgpa=Decimal(minimum))
+
+
+def classification_for(cgpa):
+    """Return the name of the degree class for ``cgpa`` or ``""`` if none applies."""
+    row = DegreeClass.objects.filter(min_cgpa__lte=Decimal(str(cgpa))).order_by("-min_cgpa").first()
+    return row.name if row else ""
+
+
+@transaction.atomic
+def replace_grade_scale(bands):
+    """Replace the whole grading scale with ``bands`` after checking it is coherent.
+
+    Rules: letters are unique; minimum scores are unique and within 0-100;
+    some band starts at 0 (no score is left ungraded); points never rise as the
+    score falls; at least one band is a pass. Marks already entered keep the
+    grade they were given, so a new scale only affects marks entered afterwards.
+
+    Args:
+        bands: list of dicts with ``letter``, ``min_score``, ``points`` and ``is_pass``.
+
+    Returns:
+        The saved ``GradeBand`` rows, highest first.
+
+    Raises:
+        DomainError: the scale is incomplete or contradicts itself.
+
+    """
+    clean = []
+    for raw in bands:
+        try:
+            letter = str(raw["letter"]).strip().upper()
+            minimum = Decimal(str(raw["min_score"]))
+            points = Decimal(str(raw["points"]))
+        except (KeyError, ArithmeticError) as exc:
+            raise DomainError("Each band needs a letter, minimum score and points.", "bad_scale") from exc
+        if not letter or len(letter) > 3:
+            raise DomainError("A letter must be 1-3 characters.", "bad_scale")
+        if not Decimal("0") <= minimum <= Decimal("100"):
+            raise DomainError("Minimum scores must be between 0 and 100.", "bad_scale")
+        if not Decimal("0") <= points <= Decimal("10"):
+            raise DomainError("Points must be between 0 and 10.", "bad_scale")
+        clean.append({"letter": letter, "min_score": minimum, "points": points, "is_pass": bool(raw.get("is_pass", True))})
+    if not clean:
+        raise DomainError("Provide at least one band.", "bad_scale")
+    if len({b["letter"] for b in clean}) != len(clean):
+        raise DomainError("Letters must be unique.", "bad_scale")
+    if len({b["min_score"] for b in clean}) != len(clean):
+        raise DomainError("Two bands cannot start at the same score.", "bad_scale")
+    clean.sort(key=lambda b: b["min_score"], reverse=True)
+    if clean[-1]["min_score"] != 0:
+        raise DomainError("One band must start at 0 so every score gets a grade.", "bad_scale")
+    if any(a["points"] < b["points"] for a, b in zip(clean, clean[1:], strict=False)):
+        raise DomainError("Points must not rise as the score falls.", "bad_scale")
+    if not any(b["is_pass"] for b in clean):
+        raise DomainError("At least one band must be a pass.", "bad_scale")
+    GradeBand.objects.all().delete()
+    return [GradeBand.objects.create(**b) for b in clean]
+
+
+@transaction.atomic
+def replace_degree_classes(classes):
+    """Replace the degree classes with ``classes`` (list of ``name``/``min_cgpa`` dicts).
+
+    An empty list is allowed: the university then prints no classification.
+    """
+    clean = []
+    for raw in classes:
+        try:
+            name, minimum = str(raw["name"]).strip(), Decimal(str(raw["min_cgpa"]))
+        except (KeyError, ArithmeticError) as exc:
+            raise DomainError("Each class needs a name and a minimum CGPA.", "bad_classes") from exc
+        if not name or not Decimal("0") <= minimum <= Decimal("10"):
+            raise DomainError("Give a name and a CGPA between 0 and 10.", "bad_classes")
+        clean.append((name, minimum))
+    if len({n.lower() for n, _ in clean}) != len(clean) or len({m for _, m in clean}) != len(clean):
+        raise DomainError("Class names and thresholds must be unique.", "bad_classes")
+    DegreeClass.objects.all().delete()
+    return [DegreeClass.objects.create(name=n, min_cgpa=m) for n, m in clean]
 
 
 def grade_for(total):
@@ -142,19 +232,49 @@ def _gpa(rows):
     return (quality / credits).quantize(_TWO, ROUND_HALF_UP)
 
 
+def _counted(rows, policy):
+    """Return the rows that count towards the CGPA under the retake ``policy``.
+
+    * ``all`` - every attempt counts.
+    * ``latest`` - only the most recent attempt of each course counts.
+    * ``best`` - only the attempt with the most points counts (latest on a tie).
+
+    ``rows`` must already be in term order (oldest first).
+    """
+    if policy == "all":
+        return list(rows)
+    chosen = {}
+    for row in rows:
+        old = chosen.get(row["course_code"])
+        if old is None or policy == "latest" or Decimal(row["points"]) >= Decimal(old["points"]):
+            chosen[row["course_code"]] = row
+    return list(chosen.values())
+
+
+def term_name(number):
+    """Return "Semester" or "Trimester" for the university's term system, with ``number``."""
+    word = "Trimester" if get_setting("academics.term_system") == "trimester" else "Semester"
+    return f"{word} {number}"
+
+
 def build_transcript(student):
     """Return the student's official transcript built from approved results.
 
-    Output: per-semester course rows with GPA, plus cumulative GPA (CGPA) and
-    credits earned (credits of passed courses).
+    The university's rules shape the output: terms are semesters or trimesters
+    (``academics.term_system``), repeated courses follow ``grading.retake_policy``
+    and the classification comes from its degree classes.
+
+    Output keys: ``terms`` (each with a GPA and its courses), ``years`` (GPA per
+    academic year), ``cgpa``, ``classification``, ``credits_earned`` (credits of
+    passed courses, each course once), ``retake_policy`` and ``term_system``.
     """
+    policy = get_setting("grading.retake_policy")
     results = (
         Result.objects.filter(registration__student=student, status=Result.Status.APPROVED)
         .select_related("registration__offering__course", "registration__offering__semester")
-        .order_by("registration__offering__semester__year_label", "registration__offering__semester__number")
+        .order_by("registration__offering__semester__year_label", "registration__offering__semester__number", "id")
     )
-    by_semester = OrderedDict()
-    all_rows = []
+    ordered, terms = [], OrderedDict()
     for result in results:
         offering = result.registration.offering
         row = {
@@ -165,18 +285,37 @@ def build_transcript(student):
             "letter": result.letter,
             "points": str(result.points),
             "passed": result.passed,
+            "counted": False,
         }
-        by_semester.setdefault(offering.semester, []).append(row)
-        all_rows.append(row)
+        ordered.append(row)
+        terms.setdefault(offering.semester, []).append(row)
+    for row in _counted(ordered, policy):
+        row["counted"] = True
 
+    years = OrderedDict()
+    for semester, rows in terms.items():
+        years.setdefault(semester.year_label, []).extend(rows)
+    counted = [r for r in ordered if r["counted"]]
+    earned = {r["course_code"]: r["credits"] for r in ordered if r["passed"] and (policy == "all" or r["counted"])}
+    cgpa = _gpa(counted)
     return {
         "student_number": student.student_number,
         "name": student.user.full_name,
         "programme": student.programme.name,
-        "semesters": [
-            {"semester": str(sem), "gpa": str(_gpa(rows)), "courses": rows}
-            for sem, rows in by_semester.items()
+        "term_system": get_setting("academics.term_system"),
+        "retake_policy": policy,
+        "terms": [
+            {
+                "term": f"{sem.year_label} {term_name(sem.number)}",
+                "year_label": sem.year_label,
+                "number": sem.number,
+                "gpa": str(_gpa(rows)),
+                "courses": rows,
+            }
+            for sem, rows in terms.items()
         ],
-        "cgpa": str(_gpa(all_rows)),
-        "credits_earned": sum(r["credits"] for r in all_rows if r["passed"]),
+        "years": [{"year_label": y, "gpa": str(_gpa(rows))} for y, rows in years.items()],
+        "cgpa": str(cgpa),
+        "classification": classification_for(cgpa) if counted else "",
+        "credits_earned": sum(earned.values()),
     }

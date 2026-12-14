@@ -7,6 +7,7 @@ from . import views
 
 router = DefaultRouter()
 router.register("grade-bands", views.GradeBandViewSet)
+router.register("degree-classes", views.DegreeClassViewSet)
 router.register("results", views.ResultViewSet)
 
 urlpatterns = [
