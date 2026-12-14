@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import transaction
@@ -13,7 +14,7 @@ from core.exceptions import DomainError
 from core.notifications import notify
 from core.settings_registry import get_number
 
-from .models import FeeCategory, FeeStructure, Invoice, Payment, PaymentChannel
+from .models import FeeCategory, FeeStructure, Invoice, Payment, PaymentChannel, PaymentReference
 from .prn import is_valid_prn
 
 DEFAULT_CATEGORY_CODE = "standard"
@@ -115,36 +116,95 @@ def receipt_number(payment):
     return f"RCT-{payment.pk:06d}"
 
 
-def invoice_by_prn(prn):
-    """Return the invoice that ``prn`` identifies.
+def generate_reference(invoice, amount=None):
+    """Create a PRN for ``amount`` (default: the whole balance) on ``invoice``.
+
+    Any earlier unpaid PRN of the invoice is cancelled so that only one is live.
 
     Raises:
-        DomainError: the PRN is malformed (bad check digit) or unknown.
+        DomainError: nothing is owed, or the amount is not between 0 and the balance.
+
+    """
+    owed = balance(invoice)
+    if owed <= 0:
+        raise DomainError("This invoice is fully paid.", "nothing_owed")
+    amount = owed if amount in (None, "") else Decimal(str(amount))
+    if amount <= 0 or amount > owed:
+        raise DomainError(f"Choose an amount above 0 and up to {owed:,.0f}.", "bad_amount")
+    days = float(get_number("fees.prn_valid_days"))
+    with transaction.atomic():
+        invoice.references.filter(status=PaymentReference.Status.PENDING).update(
+            status=PaymentReference.Status.CANCELLED
+        )
+        return PaymentReference.objects.create(
+            invoice=invoice, amount=amount, expires_at=timezone.now() + timedelta(days=days)
+        )
+
+
+def reference_by_prn(prn, *, allow_paid=False):
+    """Return the live ``PaymentReference`` for ``prn``.
+
+    Raises:
+        DomainError: ``bad_prn`` (mistyped), ``unknown_prn``, ``prn_paid``
+            (unless ``allow_paid``), ``prn_replaced`` or ``prn_expired``.
 
     """
     prn = (prn or "").strip()
     if not is_valid_prn(prn):
         raise DomainError("This PRN is not valid. Check the digits and try again.", "bad_prn")
-    invoice = Invoice.objects.select_related("student__user", "student__programme__unit", "semester").filter(prn=prn).first()
-    if invoice is None:
+    ref = (
+        PaymentReference.objects.select_related("invoice__student__user", "invoice__student__programme__unit", "invoice__semester")
+        .filter(prn=prn).first()
+    )
+    if ref is None:
         raise DomainError("No invoice has this PRN.", "unknown_prn")
-    return invoice
+    if ref.status == PaymentReference.Status.PAID and not allow_paid:
+        raise DomainError("This PRN has already been paid.", "prn_paid")
+    if ref.status == PaymentReference.Status.CANCELLED:
+        raise DomainError("This PRN was replaced by a newer one. Ask the student for the latest PRN.", "prn_replaced")
+    if ref.status == PaymentReference.Status.PENDING and ref.expires_at < timezone.now():
+        raise DomainError("This PRN has expired. The student can generate a new one.", "prn_expired")
+    return ref
 
 
+@transaction.atomic
 def record_payment_by_prn(prn, amount, method, reference, received_by=None, channel=None):
-    """Record a payment against the invoice named by ``prn``.
+    """Record the payment a PRN was generated for and mark the PRN paid.
 
-    Returns ``(payment, created)``. When a *channel* repeats a notification it
-    already sent (same reference, same invoice, same amount) the earlier payment
-    is returned with ``created=False`` so retries are safe; the same reference
-    with different details is refused.
+    The amount must equal the PRN's amount. Returns ``(payment, created)``.
+    When a *channel* repeats a notification it already sent (same reference,
+    same PRN) the earlier payment is returned with ``created=False`` so
+    retries are safe.
     """
-    invoice = invoice_by_prn(prn)
-    existing = Payment.objects.filter(reference=reference).first()
-    if existing and channel is not None:
-        if existing.invoice_id == invoice.pk and existing.amount == Decimal(str(amount)):
+    existing = Payment.objects.filter(reference=reference).select_related("prn_reference").first()
+    if existing is not None and channel is not None:
+        ref = getattr(existing, "prn_reference", None)
+        if ref is not None and ref.prn == (prn or "").strip() and existing.amount == Decimal(str(amount)):
             return existing, False
-    return record_payment(invoice, amount, method, reference, received_by, channel), True
+    ref = reference_by_prn(prn)
+    ref = PaymentReference.objects.select_for_update().get(pk=ref.pk)
+    if ref.status != PaymentReference.Status.PENDING:
+        raise DomainError("This PRN is no longer open for payment.", "prn_paid")
+    if Decimal(str(amount)) != ref.amount:
+        raise DomainError(f"This PRN is for exactly {ref.amount:,.0f}.", "wrong_amount")
+    payment = record_payment(ref.invoice, ref.amount, method, reference, received_by, channel)
+    ref.status, ref.paid_at, ref.payment = PaymentReference.Status.PAID, timezone.now(), payment
+    ref.save(update_fields=["status", "paid_at", "payment"])
+    return payment, True
+
+
+def sandbox_pay(ref, method="mobile_money"):
+    """Simulate the partner's payment notice for ``ref`` (demo/testing only; callers must check the setting).
+
+    It goes through exactly the same code as a real channel, so what the
+    student sees (balance falls, receipt, notification, core courses) is real.
+    """
+    channel, _ = PaymentChannel.objects.get_or_create(
+        name="Sandbox", defaults={"kind": method, "key_prefix": "sandbox", "key_hash": hashlib.sha256(b"sandbox").hexdigest()}
+    )
+    channel.is_active = False  # the sandbox has no usable key: it can only be reached through this function
+    channel.save(update_fields=["is_active"])
+    return record_payment_by_prn(ref.prn, ref.amount, channel.kind, f"SBX-{secrets.token_hex(5).upper()}", channel=channel)
 
 
 def create_channel(name, kind):

@@ -1,5 +1,6 @@
 """API for fee categories, structures, invoices and payments."""
 
+from django.conf import settings as django_settings
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
@@ -21,10 +22,12 @@ from .serializers import (
     ChannelSerializer,
     FeeCategorySerializer,
     FeeStructureSerializer,
+    GenerateInputSerializer,
     InvoiceSerializer,
     PaymentInputSerializer,
     PaymentSerializer,
     PrnPaymentInputSerializer,
+    ReferenceSerializer,
 )
 
 
@@ -61,7 +64,7 @@ class FeeStructureViewSet(UnitScopedWriteMixin, viewsets.ModelViewSet):
 class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
     """Invoices for finance staff, with issue and record-payment actions."""
 
-    queryset = Invoice.objects.select_related("student__programme__unit")
+    queryset = Invoice.objects.select_related("student__programme__unit").prefetch_related("references", "payments")
     serializer_class = InvoiceSerializer
     permission_classes = [IsAuthenticated, PermAccess]
     read_perm = "fees.view"
@@ -106,7 +109,7 @@ class MyInvoicesView(APIView):
 
     def get(self, request):
         """List own invoices with paid and outstanding amounts."""
-        qs = Invoice.objects.filter(student=request.user.student).select_related("student")
+        qs = Invoice.objects.filter(student=request.user.student).select_related("student").prefetch_related("references", "payments")
         return Response(InvoiceSerializer(qs, many=True).data)
 
 
@@ -120,19 +123,56 @@ class MyPaymentInfoView(APIView):
         return Response({"instructions": get_setting("fees.payment_instructions")})
 
 
+class GeneratePrnView(APIView):
+    """``POST /api/me/invoices/<id>/prn/`` - the student generates a PRN for part or all of an invoice."""
+
+    permission_classes = [IsStudent]
+
+    def post(self, request, pk):
+        """Body: optional ``amount`` (defaults to the full balance). Cancels the invoice's earlier unpaid PRN."""
+        invoice = get_object_or_404(Invoice.objects.filter(student=request.user.student), pk=pk)
+        data = GenerateInputSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        ref = services.generate_reference(invoice, data.validated_data.get("amount"))
+        return Response(ReferenceSerializer(ref).data, status=201)
+
+
+class SandboxPayView(APIView):
+    """``POST /api/me/prn/<prn>/sandbox-pay/`` - demo only: pretend the bank reported this PRN as paid.
+
+    Available only when the server runs with ``PAYMENTS_SANDBOX=1``. It uses the
+    same code as a real bank notice, so the whole automatic flow can be shown
+    without a live payment partner.
+    """
+
+    permission_classes = [IsStudent]
+
+    def post(self, request, prn):
+        """Complete the student's own PRN as if paid by mobile money."""
+        if not django_settings.PAYMENTS_SANDBOX:
+            raise DomainError("The payment sandbox is switched off on this server.", "sandbox_off")
+        ref = services.reference_by_prn(prn)
+        if ref.invoice.student_id != request.user.student.pk:
+            raise DomainError("This is not your PRN.", "forbidden")
+        payment, _ = services.sandbox_pay(ref)
+        return Response(PaymentSerializer(payment).data, status=201)
+
+
 class PrnPaymentView(APIView):
-    """``POST /api/payments/by-prn/`` - finance staff record a payment using the student's PRN."""
+    """``POST /api/payments/by-prn/`` - finance staff record a payment (e.g. cash at the bursar) against a student's PRN."""
 
     permission_classes = [IsAuthenticated, perm_required("payments.record")]
 
     def post(self, request):
-        """Find the invoice by PRN and record the payment inside the staff member's scope."""
+        """Record the payment; the amount must equal the PRN's amount."""
         data = PrnPaymentInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        values = dict(data.validated_data)
-        invoice = services.invoice_by_prn(values.pop("prn"))
-        require(request.user, "payments.record", invoice.student.programme.unit)
-        payment = services.record_payment(invoice, received_by=request.user, **values)
+        values = data.validated_data
+        ref = services.reference_by_prn(values["prn"])
+        require(request.user, "payments.record", ref.invoice.student.programme.unit)
+        payment, _ = services.record_payment_by_prn(
+            values["prn"], values["amount"], values["method"], values["reference"], received_by=request.user
+        )
         return Response(PaymentSerializer(payment).data, status=201)
 
 
@@ -142,21 +182,22 @@ class PrnLookupView(APIView):
     permission_classes = [IsAuthenticated, perm_required("payments.record")]
 
     def get(self, request, prn):
-        """Return the student, semester and balance behind ``prn``."""
-        invoice = services.invoice_by_prn(prn)
-        require(request.user, "payments.record", invoice.student.programme.unit)
-        return Response(_prn_summary(invoice))
+        """Return the payer, semester and amount behind ``prn``."""
+        ref = services.reference_by_prn(prn)
+        require(request.user, "payments.record", ref.invoice.student.programme.unit)
+        return Response(_prn_summary(ref))
 
 
-def _prn_summary(invoice):
-    """Return the minimum a bank teller needs to see: payer name, semester, amount and balance."""
+def _prn_summary(ref):
+    """Return the minimum a bank teller needs to see: payer name, semester, the exact amount and expiry."""
     return {
-        "prn": invoice.prn,
-        "payer": invoice.student.user.full_name,
-        "student_number": invoice.student.student_number,
-        "semester": str(invoice.semester),
-        "amount": str(invoice.amount),
-        "balance": str(services.balance(invoice)),
+        "prn": ref.prn,
+        "payer": ref.invoice.student.user.full_name,
+        "student_number": ref.invoice.student.student_number,
+        "semester": str(ref.invoice.semester),
+        "amount": str(ref.amount),
+        "invoice_balance": str(services.balance(ref.invoice)),
+        "expires_at": ref.expires_at,
     }
 
 
@@ -201,12 +242,12 @@ class _ChannelView(APIView):
 
 
 class ChannelPrnView(_ChannelView):
-    """``GET /api/channel/prn/<prn>/`` - the bank validates a PRN and learns the payer and balance."""
+    """``GET /api/channel/prn/<prn>/`` - the bank validates a PRN and learns the payer, exact amount and expiry."""
 
     def get(self, request, prn):
         """Return the PRN summary for an authenticated channel."""
         self.channel(request)
-        return Response(_prn_summary(services.invoice_by_prn(prn)))
+        return Response(_prn_summary(services.reference_by_prn(prn)))
 
 
 class ChannelPaymentView(_ChannelView):

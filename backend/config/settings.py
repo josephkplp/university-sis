@@ -176,6 +176,9 @@ SIMPLE_JWT = {
     "UPDATE_LAST_LOGIN": False,
 }
 
+# Demo/testing only: lets a student press "simulate bank payment" for their PRN. Keep it off in production.
+PAYMENTS_SANDBOX = os.environ.get("PAYMENTS_SANDBOX", "") == "1"
+
 # Default Google OAuth client ID used to verify Google ID tokens. A university
 # may override it with its own ``University.google_client_id``.
 GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "")

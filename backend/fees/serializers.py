@@ -3,7 +3,7 @@
 from rest_framework import serializers
 
 from . import services
-from .models import FeeCategory, FeeStructure, Invoice, Payment, PaymentChannel
+from .models import FeeCategory, FeeStructure, Invoice, Payment, PaymentChannel, PaymentReference
 
 
 class FeeCategorySerializer(serializers.ModelSerializer):
@@ -57,6 +57,12 @@ class PrnPaymentInputSerializer(PaymentInputSerializer):
     prn = serializers.CharField(max_length=13)
 
 
+class GenerateInputSerializer(serializers.Serializer):
+    """Input for generating a PRN: optionally a part-payment amount."""
+
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2, required=False, allow_null=True)
+
+
 class ChannelSerializer(serializers.ModelSerializer):
     """A payment channel; the secret is never included (it is shown once at creation)."""
 
@@ -68,6 +74,26 @@ class ChannelSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "key_prefix", "is_active", "created_at", "last_used_at")
 
 
+class ReferenceSerializer(serializers.ModelSerializer):
+    """A PRN with its amount, expiry and state."""
+
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    expired = serializers.SerializerMethodField()
+
+    class Meta:
+        """Read-only."""
+
+        model = PaymentReference
+        fields = ("id", "invoice", "prn", "amount", "status", "status_label", "expired", "expires_at", "created_at", "paid_at")
+        read_only_fields = fields
+
+    def get_expired(self, obj):
+        """Return True when a pending PRN is past its expiry."""
+        from django.utils import timezone
+
+        return obj.status == PaymentReference.Status.PENDING and obj.expires_at < timezone.now()
+
+
 class InvoiceSerializer(serializers.ModelSerializer):
     """An invoice with paid and outstanding amounts."""
 
@@ -75,13 +101,20 @@ class InvoiceSerializer(serializers.ModelSerializer):
     balance = serializers.SerializerMethodField()
     student_number = serializers.CharField(source="student.student_number", read_only=True)
     payments = PaymentSerializer(many=True, read_only=True)
+    active_prn = serializers.SerializerMethodField()
 
     class Meta:
         """Invoice fields plus derived money values and the receipts."""
 
         model = Invoice
-        fields = ("id", "student", "student_number", "semester", "amount", "paid", "balance", "due_date", "prn", "payments")
+        fields = ("id", "student", "student_number", "semester", "amount", "paid", "balance", "due_date", "active_prn", "payments")
         read_only_fields = fields
+
+    def get_active_prn(self, obj):
+        """Return the invoice's live (pending, unexpired) PRN, or None."""
+        ref = next((r for r in obj.references.all() if r.status == PaymentReference.Status.PENDING), None)
+        data = ReferenceSerializer(ref).data if ref else None
+        return None if data is None or data["expired"] else data
 
     def get_paid(self, obj):
         """Return the total paid as a string."""

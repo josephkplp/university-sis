@@ -3,11 +3,14 @@
 import datetime
 from decimal import Decimal
 
+from django.test import override_settings
+from django.utils import timezone
+
 from academics.models import Semester
 from core.exceptions import DomainError
 from core.settings_registry import set_setting
 from courses.models import Offering, Registration
-from fees.models import FeeCategory, FeeStructure, PaymentChannel
+from fees.models import FeeCategory, FeeStructure, PaymentChannel, PaymentReference
 from fees.prn import generate_prn, is_valid_prn
 from fees.services import create_channel, issue_invoice
 from results.models import Result
@@ -146,72 +149,120 @@ class CgpaTests(SISTestCase):
 
 
 class PrnPaymentTests(SISTestCase):
-    """PRNs identify invoices; bank channels validate and report payments safely."""
+    """Students generate PRNs; bank channels validate and report payments, which post automatically."""
 
     def setUp(self):
         """Create a student with a 1,000,000 invoice and a bank channel."""
         super().setUp()
         self.student = self.make_student()
         FeeStructure.objects.create(
-            programme=self.programme, semester=self.semester,
-            category=FeeCategory.objects.first(),
+            programme=self.programme, semester=self.semester, category=FeeCategory.objects.first(),
             amount=Decimal("1000000"),
         )
         self.invoice = issue_invoice(self.student, self.semester)
         self.channel, self.key = create_channel("Test Bank", "bank")
         self.hdr = {"HTTP_AUTHORIZATION": f"Channel {self.key}"}
 
+    def _generate(self, amount=None):
+        """Generate a PRN as the student and return the response JSON."""
+        body = {"amount": amount} if amount else {}
+        resp = self.api("post", f"/api/me/invoices/{self.invoice.pk}/prn/", self.student.user, body)
+        self.assertEqual(resp.status_code, 201, resp.content)
+        return resp.json()
+
+    def _bank_pay(self, prn, amount, reference):
+        """Send the bank's payment notice and return the response."""
+        return self.client.post(
+            "/api/channel/payments/", {"prn": prn, "amount": str(amount), "reference": reference},
+            content_type="application/json", **self.hdr,
+        )
+
     def test_prn_is_thirteen_digits_with_check_digit(self):
         """Generated PRNs validate; a single wrong digit does not."""
-        self.assertTrue(is_valid_prn(self.invoice.prn))
-        bad = self.invoice.prn[:-1] + str((int(self.invoice.prn[-1]) + 1) % 10)
-        self.assertFalse(is_valid_prn(bad))
+        prn = self._generate()["prn"]
+        self.assertTrue(is_valid_prn(prn))
+        self.assertFalse(is_valid_prn(prn[:-1] + str((int(prn[-1]) + 1) % 10)))
         self.assertTrue(is_valid_prn(generate_prn()))
 
-    def test_student_sees_prn_and_instructions(self):
-        """The fees screen gets the PRN and the university's instructions."""
-        rows = self.api("get", "/api/me/invoices/", self.student.user).json()
-        self.assertEqual(rows[0]["prn"], self.invoice.prn)
+    def test_student_generates_for_a_part_amount_and_sees_it_on_the_invoice(self):
+        """The PRN carries the chosen amount and appears as the invoice's active PRN."""
+        ref = self._generate(400000)
+        self.assertEqual(ref["amount"], "400000.00")
+        row = self.api("get", "/api/me/invoices/", self.student.user).json()[0]
+        self.assertEqual(row["active_prn"]["prn"], ref["prn"])
         self.assertIn("PRN", self.api("get", "/api/me/payment-info/", self.student.user).json()["instructions"])
 
-    def test_bank_validates_then_pays_and_retry_is_safe(self):
-        """Lookup, payment, retry of the same notice (200, no double count) and a bad key."""
-        got = self.client.get(f"/api/channel/prn/{self.invoice.prn}/", **self.hdr)
-        self.assertEqual(got.status_code, 200, got.content)
-        self.assertEqual(got.json()["balance"], "1000000.00")
-        body = {"prn": self.invoice.prn, "amount": "400000", "reference": "BANK-1"}
-        first = self.client.post("/api/channel/payments/", body, content_type="application/json", **self.hdr)
-        again = self.client.post("/api/channel/payments/", body, content_type="application/json", **self.hdr)
+    def test_amount_limits_and_replacement(self):
+        """Amounts above the balance are refused; a new PRN cancels the previous one."""
+        too_much = self.api("post", f"/api/me/invoices/{self.invoice.pk}/prn/", self.student.user, {"amount": "2000000"})
+        self.assertEqual(too_much.json()["code"], "bad_amount")
+        first, second = self._generate(100000), self._generate(200000)
+        old = self.client.get(f"/api/channel/prn/{first['prn']}/", **self.hdr)
+        self.assertEqual(old.json()["code"], "prn_replaced")
+        self.assertEqual(self.client.get(f"/api/channel/prn/{second['prn']}/", **self.hdr).status_code, 200)
+
+    def test_bank_validates_pays_exact_amount_and_retry_is_safe(self):
+        """Lookup, payment (balance falls, PRN paid), retry of the same notice (200, no double count)."""
+        ref = self._generate(400000)
+        got = self.client.get(f"/api/channel/prn/{ref['prn']}/", **self.hdr).json()
+        self.assertEqual((got["amount"], got["payer"]), ("400000.00", self.student.user.full_name))
+        first, again = self._bank_pay(ref["prn"], 400000, "BANK-1"), self._bank_pay(ref["prn"], 400000, "BANK-1")
         self.assertEqual((first.status_code, again.status_code), (201, 200), first.content)
         self.assertEqual(first.json()["id"], again.json()["id"])
         self.assertEqual(self.invoice.payments.count(), 1)
-        self.assertEqual(self.invoice.payments.first().channel, self.channel)
-        bad = self.client.post("/api/channel/payments/", body, content_type="application/json",
-                               HTTP_AUTHORIZATION="Channel nope")
+        row = self.api("get", "/api/me/invoices/", self.student.user).json()[0]
+        self.assertEqual((row["paid"], row["balance"], row["active_prn"]), ("400000.00", "600000.00", None))
+        self.assertEqual(self._bank_pay(ref["prn"], 400000, "BANK-2").json()["code"], "prn_paid")
+        notes = self.api("get", "/api/me/notifications/", self.student.user).json()
+        self.assertTrue(any(n["title"] == "Payment received" for n in notes))
+
+    def test_wrong_amount_unknown_key_and_revoked_channel(self):
+        """The bank must take exactly the PRN amount; bad or revoked keys are refused."""
+        ref = self._generate(100000)
+        self.assertEqual(self._bank_pay(ref["prn"], 99999, "BANK-3").json()["code"], "wrong_amount")
+        bad = self.client.post(
+            "/api/channel/payments/", {"prn": ref["prn"], "amount": "100000", "reference": "X"},
+            content_type="application/json", HTTP_AUTHORIZATION="Channel nope",
+        )
         self.assertEqual(bad.status_code, 403)
-
-    def test_same_reference_different_amount_is_refused(self):
-        """A channel cannot reuse a reference for another amount."""
-        body = {"prn": self.invoice.prn, "amount": "100", "reference": "BANK-2"}
-        self.client.post("/api/channel/payments/", body, content_type="application/json", **self.hdr)
-        body["amount"] = "200"
-        resp = self.client.post("/api/channel/payments/", body, content_type="application/json", **self.hdr)
-        self.assertEqual(resp.status_code, 400)
-
-    def test_revoked_channel_stops_working_and_unknown_prn_is_explained(self):
-        """Revocation is immediate; a mistyped PRN is told apart from an unknown one."""
-        wrong = self.client.get(f"/api/channel/prn/{self.invoice.prn[:-1]}0/", **self.hdr)
-        self.assertIn(wrong.json()["code"], {"bad_prn", "unknown_prn"})
         PaymentChannel.objects.filter(pk=self.channel.pk).update(is_active=False)
-        self.assertEqual(self.client.get(f"/api/channel/prn/{self.invoice.prn}/", **self.hdr).status_code, 403)
+        self.assertEqual(self.client.get(f"/api/channel/prn/{ref['prn']}/", **self.hdr).status_code, 403)
 
-    def test_finance_records_by_prn_and_student_cannot(self):
-        """Staff take a payment by PRN; a student cannot."""
-        body = {"prn": self.invoice.prn, "amount": "1000000", "method": "cash", "reference": "CASH-1"}
+    def test_expired_prn_is_refused_and_a_new_one_works(self):
+        """After the validity period the PRN is dead; the student simply generates another."""
+        ref = self._generate()
+        PaymentReference.objects.filter(prn=ref["prn"]).update(expires_at=timezone.now() - datetime.timedelta(hours=1))
+        self.assertEqual(self._bank_pay(ref["prn"], 1000000, "BANK-4").json()["code"], "prn_expired")
+        fresh = self._generate()
+        self.assertEqual(self._bank_pay(fresh["prn"], 1000000, "BANK-5").status_code, 201)
+
+    def test_mistyped_and_unknown_prn_are_told_apart(self):
+        """A bad check digit and a well-formed unknown number give different codes."""
+        prn = self._generate()["prn"]
+        typo = prn[:-1] + str((int(prn[-1]) + 1) % 10)
+        self.assertEqual(self.client.get(f"/api/channel/prn/{typo}/", **self.hdr).json()["code"], "bad_prn")
+        unknown = generate_prn()
+        self.assertEqual(self.client.get(f"/api/channel/prn/{unknown}/", **self.hdr).json()["code"], "unknown_prn")
+
+    def test_sandbox_pays_automatically_only_when_switched_on(self):
+        """The demo button posts the payment through the real path; production keeps it off."""
+        ref = self._generate(250000)
+        url = f"/api/me/prn/{ref['prn']}/sandbox-pay/"
+        self.assertEqual(self.api("post", url, self.student.user).json()["code"], "sandbox_off")
+        with override_settings(PAYMENTS_SANDBOX=True):
+            ok = self.api("post", url, self.student.user)
+            self.assertEqual(ok.status_code, 201, ok.content)
+        row = self.api("get", "/api/me/invoices/", self.student.user).json()[0]
+        self.assertEqual(row["paid"], "250000.00")
+        self.assertTrue(row["payments"][0]["receipt_no"].startswith("RCT-"))
+
+    def test_finance_records_cash_against_a_prn_and_student_cannot(self):
+        """Staff take cash against the PRN; students cannot use the staff endpoint."""
+        ref = self._generate(1000000)
+        body = {"prn": ref["prn"], "amount": "1000000", "method": "cash", "reference": "CASH-1"}
         self.assertEqual(self.api("post", "/api/payments/by-prn/", self.student.user, body).status_code, 403)
         ok = self.api("post", "/api/payments/by-prn/", self.finance, body)
         self.assertEqual(ok.status_code, 201, ok.content)
-        self.assertTrue(ok.json()["receipt_no"].startswith("RCT-"))
 
     def test_channels_are_managed_by_finance_and_key_shown_once(self):
         """Creating a channel returns the key once; listing never shows it."""

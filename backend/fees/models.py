@@ -51,23 +51,12 @@ class Invoice(models.Model):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     due_date = models.DateField(null=True, blank=True)
     issued_at = models.DateTimeField(auto_now_add=True)
-    prn = models.CharField(
-        "Payment Reference Number", max_length=13, unique=True, null=True, blank=True, editable=False
-    )
 
     class Meta:
         """One invoice per student per semester."""
 
         constraints = [models.UniqueConstraint(fields=["student", "semester"], name="uniq_invoice")]
         ordering = ["-issued_at"]
-
-    def save(self, *args, **kwargs):
-        """Give a new invoice its PRN, retrying in the unlikely case of a clash."""
-        if not self.prn:
-            self.prn = generate_prn()
-            while Invoice.objects.filter(prn=self.prn).exists():
-                self.prn = generate_prn()
-        super().save(*args, **kwargs)
 
 
 class PaymentChannel(models.Model):
@@ -121,3 +110,42 @@ class Payment(models.Model):
         PaymentChannel, null=True, blank=True, on_delete=models.SET_NULL, related_name="payments"
     )
     received_at = models.DateTimeField(auto_now_add=True)
+
+
+class PaymentReference(models.Model):
+    """A PRN a student generated to pay part or all of an invoice.
+
+    A PRN is for one amount and expires. The bank or mobile-money partner
+    validates it, takes exactly that amount and reports back; the payment is
+    then recorded automatically and the PRN becomes ``paid``. Generating a new
+    PRN for an invoice cancels the earlier unpaid one, so only one is live.
+    """
+
+    class Status(models.TextChoices):
+        """Life of a PRN."""
+
+        PENDING = "pending", "Waiting for payment"
+        PAID = "paid", "Paid"
+        CANCELLED = "cancelled", "Replaced by a newer PRN"
+
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="references")
+    prn = models.CharField("Payment Reference Number", max_length=13, unique=True, editable=False)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    payment = models.OneToOneField("Payment", null=True, blank=True, on_delete=models.SET_NULL, related_name="prn_reference")
+
+    class Meta:
+        """Newest first."""
+
+        ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        """Give a new reference its PRN, retrying in the unlikely case of a clash."""
+        if not self.prn:
+            self.prn = generate_prn()
+            while PaymentReference.objects.filter(prn=self.prn).exists():
+                self.prn = generate_prn()
+        super().save(*args, **kwargs)

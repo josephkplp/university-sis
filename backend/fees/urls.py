@@ -13,6 +13,8 @@ router.register("payment-channels", views.ChannelViewSet)
 
 urlpatterns = [
     path("me/invoices/", views.MyInvoicesView.as_view()),
+    path("me/invoices/<int:pk>/prn/", views.GeneratePrnView.as_view()),
+    path("me/prn/<str:prn>/sandbox-pay/", views.SandboxPayView.as_view()),
     path("me/payment-info/", views.MyPaymentInfoView.as_view()),
     path("payments/by-prn/", views.PrnPaymentView.as_view()),
     path("payments/prn/<str:prn>/", views.PrnLookupView.as_view()),

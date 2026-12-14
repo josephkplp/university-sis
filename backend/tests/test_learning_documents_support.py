@@ -92,8 +92,9 @@ class DocumentTests(SISTestCase):
 
     def _pay(self):
         """Pay the invoice in full through finance."""
-        body = {"prn": self.invoice.prn, "amount": "1000", "method": "cash", "reference": "R1"}
-        self.api("post", "/api/payments/by-prn/", self.finance, body)
+        ref = self.api("post", f"/api/me/invoices/{self.invoice.pk}/prn/", self.student.user, {}).json()
+        body = {"prn": ref["prn"], "amount": "1000", "method": "cash", "reference": "R1"}
+        self.assertEqual(self.api("post", "/api/payments/by-prn/", self.finance, body).status_code, 201)
 
     def _clear_all_manual(self):
         """Let the registrar clear the manual items for the student."""

@@ -129,8 +129,9 @@ DEFINITIONS = {
     ),
     "graduation.required_credits": (0, _number(0, 1000), "Credits a student must earn to receive a certificate (0 = not checked)"),
     "graduation.min_cgpa": (0, _number(0, 10), "Minimum CGPA to receive a certificate (0 = not checked)"),
+    "fees.prn_valid_days": (7, _number(1, 90), "Days a PRN stays valid after the student generates it"),
     "fees.payment_instructions": (
-        "Pay the invoice amount at any partner bank or mobile-money agent and quote your PRN.",
+        "Generate a PRN for the amount you want to pay, then pay exactly that amount at a partner bank or mobile-money agent and quote the PRN.",
         _text,
         "Text shown to students under their PRN",
     ),
