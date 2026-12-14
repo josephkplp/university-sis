@@ -83,6 +83,18 @@ class Command(BaseCommand):
             Curriculum.objects.create(programme=programme, course=course, year_of_study=1, semester_number=1, is_core=core)
             Offering.objects.create(course=course, semester=semester, lecturer=lecturer, capacity=200)
 
+        from learning.models import Assignment, Resource
+
+        first = Offering.objects.get(course__code="CSC1101")
+        Resource.objects.create(
+            offering=first, title="Week 1: Variables and types (notes)", kind="notes",
+            url="https://example.org/csc1101/week1.pdf", posted_by=lecturer_user,
+        )
+        Assignment.objects.create(
+            offering=first, title="Exercise 1: Hello, world", max_score=10, created_by=lecturer_user,
+            instructions="Write a program that prints your name and your programme. Share the link to your code.",
+            due_at=datetime.datetime(2026, 12, 31, 17, 0, tzinfo=datetime.UTC),
+        )
         student_user = self._user("student@demo.edu", "Sarah", "Student")
         Student.objects.create(
             user=student_user, student_number="2026/BSC-CS/0001", programme=programme, entry_semester=semester,

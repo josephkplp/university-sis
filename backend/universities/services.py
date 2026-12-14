@@ -70,6 +70,7 @@ def provision_university(
     from accounts.models import User
     from approvals.services import seed_default_flows
     from automation.services import seed_default_rules
+    from credentials.services import seed_default_clearance
     from fees.services import seed_default_category
     from results.services import seed_default_degree_classes, seed_default_grade_bands
 
@@ -100,6 +101,7 @@ def provision_university(
             seed_default_category()
             seed_default_flows()
             seed_default_rules()
+            seed_default_clearance()
             admin = User.objects.create_user(
                 email=admin_email,
                 password=admin_password,

@@ -15,6 +15,7 @@ from accounts.models import User
 from approvals.services import seed_default_flows
 from automation.services import seed_default_rules
 from courses.models import Course, Offering
+from credentials.services import seed_default_clearance
 from fees.services import seed_default_category
 from results.services import seed_default_degree_classes, seed_default_grade_bands
 
@@ -56,6 +57,7 @@ class SISTestCase(TenantTestCase):
         seed_default_category()
         seed_default_flows()
         seed_default_rules()
+        seed_default_clearance()
 
         self.level_school = OrgLevel.objects.create(name="School", rank=1)
         self.level_dept = OrgLevel.objects.create(name="Department", rank=2)

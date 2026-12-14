@@ -61,6 +61,9 @@ TENANT_APPS = [
     "fees",
     "approvals",
     "automation",
+    "learning",
+    "credentials",
+    "support",
 ]
 
 INSTALLED_APPS = list(SHARED_APPS) + [a for a in TENANT_APPS if a not in SHARED_APPS]
@@ -164,7 +167,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 25,
     "EXCEPTION_HANDLER": "core.exceptions.handler",
-    "DEFAULT_THROTTLE_RATES": {"login": "10/min"},
+    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "verify": "30/min"},
 }
 
 SIMPLE_JWT = {

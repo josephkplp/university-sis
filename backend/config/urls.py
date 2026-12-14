@@ -12,4 +12,7 @@ urlpatterns = [
     path("api/", include("fees.urls")),
     path("api/", include("approvals.urls")),
     path("api/", include("automation.urls")),
+    path("api/", include("learning.urls")),
+    path("api/", include("credentials.urls")),
+    path("api/", include("support.urls")),
 ]

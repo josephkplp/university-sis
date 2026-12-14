@@ -18,6 +18,11 @@ ACTIONS = {
         "on_approved": "academics.services.on_deenrol_approved",
         "on_rejected": None,
     },
+    "documents.issue": {
+        "label": "Issue a transcript, certificate or letter",
+        "on_approved": "credentials.services.on_document_approved",
+        "on_rejected": "credentials.services.on_document_rejected",
+    },
     "student.programme_change": {
         "label": "Change a student's programme",
         "on_approved": "academics.services.on_programme_change_approved",
