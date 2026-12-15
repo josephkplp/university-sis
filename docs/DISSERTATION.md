@@ -46,16 +46,16 @@ The findings are limited. The usability study and performance measurements plann
 
 ## Table of contents
 
-1. Introduction
-2. Literature review
-3. Methodology
-4. System analysis and design
-5. Implementation
-6. Testing, results and evaluation
-7. Discussion
-8. Conclusion and recommendations
-9. References
-10. Appendices
+1. [Introduction](#chapter-1-introduction)
+2. [Literature review](#chapter-2-literature-review)
+3. [Methodology](#chapter-3-methodology)
+4. [System analysis and design](#chapter-4-system-analysis-and-design)
+5. [Implementation](#chapter-5-implementation)
+6. [Testing, results and evaluation](#chapter-6-testing-results-and-evaluation)
+7. [Discussion](#chapter-7-discussion)
+8. [Conclusion and recommendations](#chapter-8-conclusion-and-recommendations)
+9. [References](#references)
+10. [Appendices](#appendices)
 
 ## Abbreviations
 
