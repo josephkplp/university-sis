@@ -1,0 +1,647 @@
+# A Configurable Multi-Tenant Student Information Management System for Universities
+
+**Final Year Project Report (BIT 3204: Final Year Project Implementation)**
+
+| | |
+| --- | --- |
+| Author | Joseph |
+| Registration number | _[registration number]_ |
+| Programme | Bachelor of Science in Computer Science, Year III, Semester II |
+| Supervisor | _[supervisor name]_ |
+| Institution | _[university name]_ |
+| Date | _[month and year of submission]_ |
+| Source code | https://github.com/josephkplp/university-sis |
+
+---
+
+## Declaration
+
+I declare that this report is my own work and that it has not been submitted to any other institution for an award. Where I have used the work of others it is acknowledged in the text and in the references.
+
+Signature: ______________________  Date: ______________
+
+## Approval
+
+This report has been submitted with the approval of the supervisor.
+
+Supervisor: ______________________  Signature: ______________  Date: ______________
+
+## Acknowledgements
+
+_[Write your own acknowledgements here: supervisor, lecturers, peers who tested the system, family. This section is deliberately left for you.]_
+
+## Abstract
+
+A university's student information system (SIS) holds the records on which students depend: admission, registration, marks, fees and, at the end, the certificate. Universities differ in how they are organised and in the rules they apply, but many systems fix one structure in software, so each change in a rule becomes a request to a developer.
+This project designed, built and tested a **multi-tenant web SIS in which each university configures its own hierarchy, roles, grading scale, calendar (semester or trimester), approval chains and automation rules**, while the system enforces isolation between universities, least privilege and separation of duty.
+Later iterations added a registrar-owned grading and CGPA policy, student-generated Payment Reference Numbers (PRNs) with a partner payment interface, course resources and assignments, and a graduation module (clearance checklist, tracked document requests with courier delivery, a help desk with reply deadlines, and publicly verifiable documents) motivated by themes in an anonymised student community conversation.
+
+The work followed design science research and an iterative, incremental development process. The artefact is a Django and PostgreSQL back end (schema per university) and a mobile-first React front end, about 6,800 lines of application code and 3,200 lines of front-end code, covered by **84 automated tests** (including tenant isolation) that pass together with lint, type and migration checks.
+A live end-to-end run of the full student life cycle (invoice, PRN payment, enrolment, assignment, marks, approval, transcript, verification, certificate clearance, courier delivery, help ticket) completed without error.
+
+The findings are limited. The usability study and performance measurements planned in the method are reported as **not yet done** and are given as templates; no live bank or mobile-money provider was connected; and no legal or security audit was carried out. The contribution is a working, documented, open-source artefact and a design in which most differences between universities become data.
+
+**Keywords:** student information system; multi-tenancy; role-based access control; approval workflow; payment reference number; verifiable documents; higher education; Uganda.
+
+## Table of contents
+
+1. Introduction
+2. Literature review
+3. Methodology
+4. System analysis and design
+5. Implementation
+6. Testing, results and evaluation
+7. Discussion
+8. Conclusion and recommendations
+9. References
+10. Appendices
+
+## Abbreviations
+
+| Term | Meaning |
+| --- | --- |
+| API | Application programming interface |
+| CGPA | Cumulative grade point average |
+| CI | Continuous integration |
+| DPPA | Data Protection and Privacy Act, 2019 (Uganda) |
+| ERD | Entity-relationship diagram |
+| JWT | JSON Web Token |
+| PRN | Payment Reference Number |
+| RBAC | Role-based access control |
+| SIS | Student information system |
+| SUS | System Usability Scale |
+
+---
+
+# Chapter 1: Introduction
+
+## 1.1 Background
+
+A student information system records who was admitted, what each student registered for, the marks they earned, the fees they paid and, finally, the documents they are entitled to receive. Universities in Uganda and the wider region use such systems, and public universities have moved between systems in search of reliability and control of their own data (The Independent, n.d.). Reviews of digital student systems in East African higher education describe both benefits and difficulties, including fragmented systems, infrastructure limits and the need for training and support (*Huria* review, 2026; Asiimire et al., 2026).
+
+Universities are not alike. One has Faculties, Departments and Programme teams; another has Schools and Departments. Marks may be split 40/60 or 30/70. A degree may run on semesters or trimesters. Results may need one approval or two. When these facts are fixed in code, each change waits for a developer. The result is cost, delay and, for students, a system that cannot explain what is happening to their records.
+
+## 1.2 Problem statement
+
+1. **Rigid structure and rules.** Hierarchy, roles, grading, calendars and approvals are hard-coded in many systems, so a university cannot adapt the system to its own rules.
+2. **Hidden status.** Students often cannot see which obligation is holding a document, whether a request is moving, or who is responsible. An anonymised student community conversation analysed during this project (see `docs/STUDENT_FEEDBACK_ANALYSIS.md`) showed graduates who had attended a ceremony and paid every fee they knew of, still without certificates or transcripts, with no owner and no reply time for their complaints, and with needs (delivery abroad, verification for further study) that no process addressed. The source is one-sided, so it is used for requirements only.
+3. **Manual payment matching.** Where payments are recorded by hand, students and finance staff spend time matching bank slips to invoices.
+4. **Isolation and integrity.** A system serving many universities must keep their data apart, and records such as marks must not be changed by one person alone.
+
+## 1.3 Aim and objectives
+
+**Aim.** To design, implement and evaluate a multi-tenant student information management system that universities can configure to their own structure and rules, and that automates routine official processes safely.
+
+| # | Specific objective | Measurable outcome | Status |
+| --- | --- | --- | --- |
+| O1 | Review the literature and derive requirements | Requirements F1 to F22, N1 to N9 | Done |
+| O2 | Design a data and security model in which a university defines hierarchy, roles, rules and approval chains | Architecture document, data model | Done |
+| O3 | Implement admissions, registration, results, fees, approvals, automation and Google Workspace sign-in | Working system; each requirement tested | Done (Google sign-in tested with mocked tokens only) |
+| O4 | Implement and verify isolation between universities | Cross-tenant tests pass | Done |
+| O5 | Evaluate correctness, security properties and usability; host a demonstration | Tests, SUS, public demo | Tests done; SUS and hosting pending (section 6.6) |
+| O6 | Registrar-owned grading, degree classes, retake policy; semester or trimester calendar with CGPA | Scenarios S9, S10 | Done |
+| O7 | Student-generated PRN payments with a safe partner interface | Tests for amount, expiry, replay, revoked key | Done (sandbox only) |
+| O8 | Transparent graduation documents: clearance, tracking, delivery options, help desk, verification | Scenarios S11 to S14 | Done |
+| O9 | Students access resources, assignments and marks | Tests of access by registration | Done |
+
+## 1.4 Research questions
+
+* **RQ1.** Which organisational and rule differences between universities must an SIS accommodate, and which can be expressed as configuration?
+* **RQ2.** Can a scoped role model express the authority structures of a university, including assistants and temporary delegation?
+* **RQ3.** Can a configurable approval chain with separation of duty replace fixed approval logic for results and student record changes?
+* **RQ4.** Which routine processes can be automated without taking away decisions that belong to students or weakening record integrity?
+* **RQ5.** Does a schema-per-tenant design give adequate isolation at affordable cost on free-tier infrastructure?
+* **RQ6.** Is the system usable on a phone, judged against the SUS benchmark?
+* **RQ7.** Can grading, CGPA and calendar rules be owned by the registrar and administrator as data?
+* **RQ8.** Does a student-generated, amount-specific PRN with an idempotent partner interface let payments post automatically without double counting?
+* **RQ9.** Do a visible clearance checklist, request tracking, delivery options, a help desk and verifiable documents remove the information gaps that leave graduates waiting?
+
+## 1.5 Scope and limitations
+
+**In scope:** configurable hierarchy; roles, scope, assistants and delegation; settings and grading; admissions; courses, registration and timetable; marks, approval and transcripts; fees, PRNs, partner channels and manual payments; resources and assignments; clearance, document requests, verification and a help desk; Google Workspace sign-in; a mobile-first web interface; automated tests; documentation.
+
+**Out of scope:** creation of Google accounts and directory synchronisation; live contracts with banks or mobile-money providers; native mobile app; file uploads; timetable optimisation; digitally signed QR codes; integration with national regulators.
+
+**Limitations.** No real student data was used. The usability study and free-tier performance measurements are not complete at the time of writing. The student chat evidence is informal.
+
+## 1.6 Significance
+
+Universities gain less dependence on developers and consistent enforcement of their own rules. Students and staff get clearer information on a phone. For research and practice, the project documents a tested combination of multi-tenancy, scoped access control, configurable workflow and graduate-document transparency. For the author it exercises the whole engineering cycle.
+
+## 1.7 Organisation of the report
+
+Chapter 2 reviews the literature, Chapter 3 gives the method, Chapter 4 the analysis and design, Chapter 5 the implementation, Chapter 6 the tests and results, Chapter 7 discusses them, and Chapter 8 concludes.
+
+---
+
+# Chapter 2: Literature review
+
+The full review with sources is in `docs/RESEARCH.md`; this chapter gives its argument.
+
+## 2.1 Student information systems in Uganda and East Africa
+
+Public universities in Uganda moved from one academic management system to another, seeking control over data and better reliability (The Independent, n.d.). A study of ICT-supported academic management at Uganda Christian University identifies accurate data, infrastructure, permissions, integration, training and support as success factors (Asiimire et al., 2026). A systematic review of digital student management systems in East African higher education reports six managerial practices associated with effective systems and notes fragmented systems and uneven evidence across countries (*Huria* review, 2026). A study of e-learning satisfaction in Uganda relates satisfaction to ease of use, access, reliability and prompt support, with mobile access and connectivity recurring as concerns (Atukunda et al., 2024).
+
+**Implications used in the design:** tested business rules and locking for reliability; scoped permissions; mobile-first screens; one system joining admissions, registration, results and fees; clear messages that say what to do next.
+
+## 2.2 Multi-tenancy
+
+A multi-tenant application serves several customers from one installation while keeping their data and configuration separate. Chong and Carraro (2006) describe the spectrum from separate instances to a fully shared instance and its cost and isolation trade-off. Bezemer and Zaidman (2010) argue that one code base is easier to maintain than customised copies but that tenants' differing needs must be met without forking, which points to **configuration** as the customisation mechanism.
+
+| Model | Isolation | Cost | Risk |
+| --- | --- | --- | --- |
+| Database per tenant | Highest | Highest | Many databases to migrate |
+| **Schema per tenant** | High | Moderate | Migrations per schema |
+| Tenant id column | Lowest | Lowest | One missing filter exposes data |
+
+## 2.3 Access control
+
+Sandhu et al. (1996) define role-based access control, standardised as ANSI/INCITS 359-2004. A role such as "head of department" has meaning only for a department, so this project attaches a **scope** (a unit of the university's own hierarchy and everything below it) to each role assignment. This is a design judgement of the project, evaluated by scenarios rather than taken from the cited sources.
+
+## 2.4 Integrity and approvals
+
+Clark and Wilson (1987) argue that commercial integrity depends on well-formed transactions and separation of duty. Marks, student status and programme changes are such records, so the project requires configured approval chains in which the requester cannot decide and no one approves two steps of one request.
+
+## 2.5 Law
+
+The Data Protection and Privacy Act, 2019 (Uganda, 2019) sets principles of data protection and rights of data subjects, including rights in relation to automated decision-taking. The design keeps decisions about marks and status with people and limits automation to routine steps. The Act is used as a design driver only; no legal review was done.
+
+## 2.6 Payments and verifiable documents
+
+Payment reference numbers that a payer quotes at a bank are common in public-sector collection in the region; the design here uses a check digit (Luhn algorithm) to catch typing errors, a fixed amount and expiry, and an idempotent partner interface. Verifiable digital credentials (for example the W3C Verifiable Credentials data model and Open Badges) are a relevant direction. **These last two points are described from general knowledge and are not supported by sources in the reference list; they must be verified and cited before submission.**
+
+## 2.7 Evaluation lenses
+
+Design science (Hevner et al., 2004; Peffers et al., 2007) guides the method. The DeLone and McLean (2003) success model and Davis (1989) technology acceptance model inform what to measure; Brooke (1996) and Lewis and Sauro (2018) give the SUS and its benchmark of 68.
+
+## 2.8 Gap
+
+The sources describe adoption, satisfaction and organisational factors. They do not describe a design in which a university configures its own hierarchy, roles, rules and approval chains inside a shared multi-tenant system, nor graduate-document transparency as a design goal. The project does not claim that existing systems lack such features, because their documentation is limited.
+
+---
+
+# Chapter 3: Methodology
+
+## 3.1 Research design
+
+**Design science research** (Hevner et al., 2004; Peffers et al., 2007): problem identification, objectives, design and development, demonstration, evaluation, communication. The artefact is the system; the knowledge is the design and the evidence about it.
+
+## 3.2 Requirements discovery
+
+* Review of literature and public information on university systems (Chapter 2).
+* A stakeholder brief from the client-side perspective of the project owner: universities must define their own hierarchy, assistants and rules; routine official steps may be automated but personal student work must stay with students; the interface must be modern and usable on phones.
+* Analysis of an anonymised student community conversation about delayed certificates (themes only).
+* Interviews with university staff and students were **planned** (guide in the proposal, Appendix A) but **not carried out** at the time of writing.
+
+## 3.3 Development process
+
+Iterative and incremental, with this order of cycles: (1) tenancy, sign-in, admissions; (2) courses, registration; (3) results, fees; (4) hierarchy, scoped roles, settings; (5) approvals, automation, self-service; (6) front end, documentation; (7) grading policy, terms, PRN payments, learning, documents and help desk.
+A feature was done when its rule was in a service function with a docstring, at least one test covered it, local checks passed before pushing, and the documentation was updated.
+
+## 3.4 Tools
+
+| Area | Tool |
+| --- | --- |
+| Back end | Python 3.12, Django 5.2, Django REST Framework, django-tenants, PostgreSQL |
+| Front end | React 18, TypeScript, MUI 6, Redux Toolkit Query, Zod, Vite, Vitest, qrcode.react |
+| Quality | ruff (lint, docstring rules), Django checks, migration check, Django test runner, TypeScript compiler |
+| Delivery | Git and GitHub, GitHub Actions (written; not running for lack of credits), Render, Neon, GitHub Pages (configured; not deployed) |
+| Documentation | Markdown, Mermaid diagrams, pandoc for Word copies |
+
+## 3.5 Evaluation method
+
+| Evidence | Method | Status |
+| --- | --- | --- |
+| Correctness and isolation | Automated tests and a scripted live end-to-end run | Done |
+| Configurability | Scenarios S1 to S14 | Covered by tests and the run (6.3) |
+| Usability | Task-based test and SUS on phones | Not done; template in 6.6 |
+| Performance | Cold start and response times on the free tier | Not done; template in 6.6 |
+
+## 3.6 Ethical considerations
+
+Invented data only; no real student records. A real group-chat export was used only as anonymised themes, without names, numbers, institution or quotations. Payments: no card or account numbers are stored; partner keys are hashed. The public verification page returns minimal data and is rate limited. Participants in any future study need informed consent, voluntary participation and anonymity.
+
+---
+
+# Chapter 4: System analysis and design
+
+## 4.1 Requirements
+
+### Functional
+
+| ID | Requirement |
+| --- | --- |
+| F1 | A university defines its own hierarchy levels and units |
+| F2 | A university defines roles from permissions and assigns them at a unit |
+| F3 | Authority applies within the unit and below only |
+| F4 | Assistants have a different permission set; heads can delegate for a limited time |
+| F5 | Settings: marks limits, clearance percentage, registration kinds, number format |
+| F6 | Admission creates the login, student record and student number |
+| F7 | Registration checks capacity, prerequisites, credit limit, clashes and fee clearance |
+| F8 | Lecturers enter marks; publication needs the approval chain |
+| F9 | Students see approved results, GPA and invoices |
+| F10 | Finance records payments with unique references and no over-payment |
+| F11 | Routine steps are automated; failures are logged |
+| F12 | Students edit only personal fields; sensitive changes need approval |
+| F13 | Google Workspace sign-in, invite-only |
+| F14 | Registrar defines the grading scale and degree classes |
+| F15 | Administrator chooses semesters or trimesters |
+| F16 | CGPA and classification follow the retake policy |
+| F17 | Students generate PRNs (check digit, exact amount, expiry) |
+| F18 | Partner channels validate and report payments idempotently |
+| F19 | Students see resources and assignments only for registered courses; lecturers mark |
+| F20 | Graduation clearance with named items; certificate refused until cleared |
+| F21 | Document requests with delivery options, timeline and courier tracking |
+| F22 | Issued documents have a code and QR; public verification; help desk with deadlines |
+
+### Non-functional
+
+N1 isolation between universities; N2 usability on phones; N3 maintainability; N4 affordability; N5 security; N6 traceability; N7 transparency to the student; N8 data minimisation on public pages; N9 payment safety.
+
+## 4.2 Actors and use cases
+
+```mermaid
+flowchart LR
+    Stu((Student)) --> UC1[Register for courses]
+    Stu --> UC2[View results, CGPA and fees]
+    Stu --> UC14[Generate a PRN and pay]
+    Stu --> UC15[Resources and assignments]
+    Stu --> UC16[Request and track documents]
+    Stu --> UC17[Open a help-desk ticket]
+    Lec((Lecturer)) --> UC5[Enter marks, mark assignments]
+    Head((Head / Dean)) --> UC6[Approve or reject requests]
+    Reg((Registrar)) --> UC18[Define grading scale]
+    Reg --> UC19[Clear students, handle document requests]
+    Fin((Finance)) --> UC8[Issue invoices, manage channels]
+    Adm((Administrator)) --> UC9[Structure, roles, settings, chains]
+    Bank((Bank or mobile money)) --> UC20[Validate PRN, report payment]
+    Anyone((Anyone)) --> UC21[Verify a document]
+    Sys((System)) --> UC12[Invoice on admission, enrol core courses]
+```
+
+## 4.3 Architecture
+
+```mermaid
+flowchart TB
+    Browser[React app on phone or computer] -->|HTTPS, JWT, X-University| API[Django REST API]
+    Bank[Partner bank or mobile money] -->|Channel key| API
+    Public[Anyone with a code] -->|Public verify| API
+    API --> Pub[(Public schema: universities, domains)]
+    API --> T1[(Schema: University A)]
+    API --> T2[(Schema: University B)]
+```
+
+Each university is a PostgreSQL schema. The API finds the university from the domain or, on single-address free hosting, from the `X-University` header. Tokens carry a tenant claim and are rejected by any other university.
+
+Django apps: `universities`, `accounts`, `core`, `access`, `academics`, `courses`, `results`, `fees`, `approvals`, `automation`, `learning`, `credentials`, `support`. Each has models, services (rules), serializers, views and urls. Views stay thin; services raise `DomainError` with a code which the API turns into a clear response.
+
+## 4.4 Data design
+
+```mermaid
+erDiagram
+    OrgLevel ||--o{ OrgUnit : has
+    OrgUnit ||--o{ OrgUnit : parent
+    OrgUnit ||--o{ Programme : owns
+    Role ||--o{ RoleAssignment : given
+    User ||--o{ RoleAssignment : holds
+    Programme ||--o{ Student : enrols
+    Student ||--o{ Registration : makes
+    Offering ||--o{ Registration : receives
+    Registration ||--o| Result : gets
+    Student ||--o{ Invoice : owes
+    Invoice ||--o{ PaymentReference : "PRN for"
+    PaymentReference ||--o| Payment : settles
+    PaymentChannel ||--o{ Payment : reports
+    Offering ||--o{ Assignment : sets
+    Assignment ||--o{ Submission : receives
+    Student ||--o{ DocumentRequest : makes
+    DocumentRequest ||--o{ DocumentEvent : logs
+    DocumentRequest ||--o| IssuedDocument : yields
+    ClearanceItem ||--o{ ClearanceStatus : tracks
+    Student ||--o{ Ticket : opens
+    Ticket ||--o{ TicketMessage : holds
+    ApprovalFlow ||--o{ ApprovalStep : has
+    ApprovalRequest ||--o{ ApprovalDecision : records
+```
+
+## 4.5 Key design decisions
+
+| Decision | Alternative | Reason | Cost |
+| --- | --- | --- | --- |
+| Schema per tenant | Tenant id column | A missing filter cannot leak data | Migrations run per schema |
+| Hierarchy as data with materialised path | Fixed Faculty and Department | Universities differ | Paths to maintain |
+| Roles as university data, with scope | Fixed roles | University owns authority structure | Protected admin role needed |
+| Approval chains copied into requests | Live reference | Editing a chain cannot weaken a request in progress | Duplication |
+| Grading and calendar as settings and tables | Constants | RQ7 | Validation needed to stop incoherent scales |
+| Student-generated PRN with exact amount and expiry | One fixed PRN per invoice | Student chooses part or full payment; exact amount makes matching safe | A new PRN replaces the old |
+| Idempotent partner notice on the partner's reference | Trust one call | Retries are normal; no double counting | Extra lookup |
+| Public verification with minimal fields | Full record | Data minimisation (N8) | Less detail for the checker |
+| Links instead of uploads | File storage | Free-tier hosting has no durable disk | Less convenient |
+
+## 4.6 Process models
+
+**PRN payment.**
+
+```mermaid
+sequenceDiagram
+    participant S as Student
+    participant SIS as SIS
+    participant B as Bank or mobile money
+    S->>SIS: Generate PRN (amount optional)
+    SIS-->>S: PRN, exact amount, expiry
+    S->>B: Pay exactly that amount quoting the PRN
+    B->>SIS: Validate PRN
+    SIS-->>B: Payer, amount, expiry
+    B->>SIS: Report payment (PRN, amount, reference)
+    SIS->>SIS: Record payment, mark PRN paid, notify, automate
+    SIS-->>B: Receipt (same reference returns same receipt)
+```
+
+**Graduation documents.**
+
+```mermaid
+flowchart TD
+    A[Request document] --> B{Certificate?}
+    B -- yes --> C{Credits and CGPA meet rules?}
+    C -- no --> X1[Refused: shows what is needed]
+    C -- yes --> D{All clearance items cleared?}
+    D -- no --> X2[Refused: names items and offices]
+    D -- yes --> E[Approval chain]
+    B -- no --> E
+    E -- rejected --> X3[Rejected with reason]
+    E -- approved --> F[Issued with code and QR]
+    F --> G{Delivery}
+    G -- digital --> H[Ready now]
+    G -- collect --> I[Ready, then handed over]
+    G -- courier --> J[Dispatched with tracking, then delivered]
+```
+
+## 4.7 Security design
+
+| Threat | Control |
+| --- | --- |
+| Reading another university's data | Schema per tenant; tenant-bound tokens |
+| Privilege creep | Least-privilege roles; scope; protected admin role |
+| Self-approval, collusion | Requester cannot decide; one person cannot approve two steps |
+| Account takeover by guessing | Throttled login; password rules |
+| Fake Google sign-in | Server-side ID-token verification, domain, verified email, invite-only |
+| Double payment, double booking | Unique references; row locks; idempotent partner notices |
+| Wrong or replayed payment | Exact amount, expiry, check digit, replaced PRN refused |
+| Partner key theft | Hash only stored, shown once, revocable |
+| Forged or withdrawn document | Code and frozen snapshot; revocation shown on verification |
+| Scraping verification codes | 12-character codes, throttle 30 per minute |
+| Student tampering | Students edit only their phone |
+
+## 4.8 Interface design
+
+Mobile first (bottom navigation on phones, side menu on larger screens), navigation built from the user's permissions, plain language, one main action per screen, error messages that say what to do next, a navy and gold academic palette, and print styles for documents. Screenshots are in the user manual.
+
+---
+
+# Chapter 5: Implementation
+
+## 5.1 Code organisation and size
+
+| Part | Size (approx.) |
+| --- | --- |
+| Back-end application code (13 apps, excluding migrations and tests) | 6,800 lines |
+| Back-end tests | 1,155 lines, 84 tests |
+| Front-end code (TypeScript) | 3,200 lines |
+| Documentation | proposal, research, architecture, API, deployment, manual, working paper, this report |
+
+## 5.2 Selected implementation details
+
+**Tenant isolation.** `django-tenants` creates a schema per university. Tokens carry the tenant and `accounts/authentication.py` rejects them elsewhere.
+
+**Scope.** Each unit stores a path such as `/1/4/`; "within scope" is a prefix test, so one indexed query filters a list.
+
+**Grading.** `replace_grade_scale` validates the whole scale before replacing it, so the system cannot be left with a scale that has a gap. Existing grades are not rewritten. `build_transcript` groups results by term, applies the retake policy, calculates term GPA, CGPA, credits and classification.
+
+**Calendar.** `academics.term_system` names terms "Semester" or "Trimester". A validator refuses to return to semesters while a third term exists.
+
+**PRN.** A 13-digit number with a Luhn check digit (`fees/prn.py`). `generate_reference` cancels the earlier pending PRN for the invoice. `record_payment_by_prn` runs in one transaction with the invoice locked, checks status, expiry and exact amount, and returns the earlier receipt when the partner repeats a reference.
+
+**Partner channels.** `Authorization: Channel <key>`; only the SHA-256 hash is stored; the key is shown once and can be revoked.
+
+**Learning.** Resources and assignments belong to course offerings; a student sees only offerings they are registered in; marked submissions are locked.
+
+**Documents.** Issuing freezes a data snapshot and a 12-character code (`XXXX-XXXX-XXXX`). The certificate rule checks credits, CGPA and every clearance item and returns a message naming what is missing. Revocation changes the public result to "withdrawn".
+
+**Help desk.** The due time is set from `support.response_hours`; "overdue" is computed.
+
+**Docstrings and documentation.** Lint enforces docstrings on application code; every document in the repository is linked from the README.
+
+## 5.3 Screens
+
+Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with PRN, results with CGPA, learning, documents and clearance, printable document with QR, public verification, help; and, on desktop, structure, roles, approvals, grading, settings, channels, desk, tickets). _[Insert the chosen screenshots here with captions when producing the Word version.]_
+
+## 5.4 Challenges and how they were handled
+
+| Challenge | Handling |
+| --- | --- |
+| Per-invoice automatic PRN did not let students choose an amount | Redesigned as student-generated PRNs with expiry; migrations regenerated; tests rewritten |
+| A model field named `check` clashed with Django's `Model.check` | Renamed to `rule` |
+| A migration created a step-less approval flow in new universities | Migration skips when no registrar role exists; seeding adds the step |
+| Reverse-name clash between payment and PRN | Explicit `related_name` |
+| Login throttle broke scripted runs | Server restarted between runs in the end-to-end script |
+| No GitHub Actions credits | Checks run locally before every push (`backend/scripts/check.sh`) |
+
+---
+
+# Chapter 6: Testing, results and evaluation
+
+## 6.1 Test strategy
+
+| Level | What | Tool |
+| --- | --- | --- |
+| Service and API tests | Registration, fees, marks, approvals, automation, scope, grading, PRNs, learning, documents, support | Django test runner |
+| Isolation tests | Two real tenant schemas side by side | django-tenants test tools |
+| Front-end tests | Validation schemas and helpers | Vitest |
+| Static checks | Lint, type check, migration check | ruff, tsc, Django |
+| End-to-end run | Whole student life cycle against a live server | Script |
+
+## 6.2 Results of automated checks
+
+| Check | Result (15 December 2026) |
+| --- | --- |
+| Back-end tests | 84 run, 84 passed (about 138 s) |
+| Lint (ruff, docstring rules) | No findings |
+| Django system check and `makemigrations --check` | Clean |
+| Front-end type check | No errors |
+| Front-end tests | 4 passed |
+| Front-end production build | Succeeded |
+| Number of test classes | 19 |
+
+## 6.3 Requirements and scenario results
+
+| Requirement | Evidence |
+| --- | --- |
+| F1 to F4 | `HierarchyTests`, `ScopedWriteTests`, `DelegationTests` |
+| F5, F7, F10 | `SettingsTests`, `RegistrationRuleTests` |
+| F6, F11 | `AutomationTests` |
+| F8 | `ResultApprovalTests` |
+| F12 | `StudentSelfServiceTests` |
+| F13 | `GoogleLoginTests` (mocked tokens) |
+| F14 to F16 | `GradingConfigTests`, `TermSystemTests`, `CgpaTests` |
+| F17, F18 | `PrnPaymentTests` |
+| F19 | `LearningTests` |
+| F20 to F22 | `DocumentTests`, `SupportTests` |
+| N1 | `TenantIsolationTests` |
+
+| Scenario | Outcome |
+| --- | --- |
+| S1 Two different hierarchies | Passed (hierarchy tests; no code change) |
+| S2, S3 Head and assistant; acting cover | Passed |
+| S4, S5 One or two approval steps | Passed |
+| S6 Clearance percentage | Passed |
+| S7 Marks split | Passed |
+| S8 Failing automation rule | Passed: admission succeeds, failure logged |
+| S9 Replace grading scale | Passed; scale with a gap refused |
+| S10 Semesters to trimesters | Passed |
+| S11 Part payment by PRN then the rest | Passed in tests and in the live run |
+| S12 Certificate blocked by one clearance item | Passed: message named "Department, Library" until cleared |
+| S13 Courier delivery | Passed: tracking reference shown to the student |
+| S14 Overdue ticket | Passed |
+
+## 6.4 Live end-to-end run
+
+Against a live local server and database the script completed: finance issued invoices; the student generated a PRN for 500,000 and paid in the sandbox; a PRN for the remainder was paid; core courses were enrolled automatically; an assignment was handed in and marked; the registrar set a new grading scale; marks were entered, submitted and approved; the transcript showed CGPA 5.00, "First Class", 8 credits and the term "2026/2027 Semester 1"; a digital transcript was approved and verified publicly; a certificate was refused with "Clearance is outstanding: Department, Library"; once cleared, a courier letter was requested, approved and dispatched with a tracking reference; a ticket was opened and answered. These figures come from demonstration data.
+
+## 6.5 Answers to the research questions
+
+| RQ | Answer supported by the evidence | Limit |
+| --- | --- | --- |
+| RQ1 | Hierarchy, roles, settings, grading, calendar, approvals and automation can all be data; marks structure beyond the configured limits, and wholly different academic models, cannot | Tested on invented configurations, not on real universities |
+| RQ2 | Scoped roles with assistants and expiring delegation passed the scope tests | Not tested against a real university's statutes |
+| RQ3 | Chains with separation of duty passed; self-approval and double approval were refused | |
+| RQ4 | Automation limited to invoicing and core enrolment, with failures logged, never changed a student's own choice | |
+| RQ5 | Isolation tests passed | Cost and cold-start on free tier **not yet measured** |
+| RQ6 | **Not answered**: usability study not done | See 6.6 |
+| RQ7 | Registrar-owned scale, classes, retake policy and calendar worked without code change | |
+| RQ8 | PRN rules and idempotent partner API passed tests | Sandbox only; no live provider |
+| RQ9 | The system gives the information that the chat themes lacked (named holds, timeline, deadlines, verification) | Not tested with graduates; effect on waiting time unknown |
+
+## 6.6 Evaluation still to do (templates)
+
+**Usability (to complete with volunteers on phones).** Tasks: sign in; generate a PRN and read the amount; find a result and CGPA; open an assignment and hand in; request a transcript and find its status; open a help ticket. Record success, time and errors, then the SUS (Appendix B of the proposal).
+
+| Task | Participants who completed unaided | Median time | Errors |
+| --- | --- | --- | --- |
+| _[to fill]_ | | | |
+
+SUS scores: _[n = ?; mean = ?; benchmark 68]_.
+
+**Performance on free tier.** Cold-start time _[?]_; median and 95th-percentile response for sign-in, course list, registration _[?]_.
+
+**Interviews.** _[Summarise if carried out; otherwise state they were not.]_
+
+These results must be entered before submission; this report does not claim them.
+
+---
+
+# Chapter 7: Discussion
+
+**What worked.** Treating differences between universities as data kept one code base. The service layer made rules readable and testable. Scope plus approval chains gave a credible answer to "who may do what" without per-university code. Changing the payment design after the project owner asked for students to generate their own PRNs improved the product: the exact amount and expiry made automatic matching safe.
+
+**What the student chat taught.** The problems were failures of information, not of storage. Features that expose status, holders, deadlines and verification address that, but they do not make a university answer on time. A system can show an overdue ticket; people must still act. Recognition of a degree by another institution is decided by that institution, so the system can supply proof of authenticity, not acceptance.
+
+**Threats to validity.** The evaluation used invented configurations designed by the author, which risks confirming the design. The chat evidence is one-sided. The tests show that rules behave as intended, not that the rules are the right ones for any real university. Several references were cited from memory or lack complete author details and need checking.
+
+**Comparison with existing systems.** The report makes no claim that systems such as ACMIS lack these features; their internal documentation is not public.
+
+**Ethics and law.** Invented data only; DPPA used as a design driver, not as a compliance finding. A real deployment needs legal review, a data-protection assessment and agreed retention rules.
+
+---
+
+# Chapter 8: Conclusion and recommendations
+
+## 8.1 Conclusion
+
+The project produced a working, tested and documented multi-tenant SIS in which each university configures its structure, roles, grading, calendar, approvals and automation, and in which students pay by self-generated PRN, reach their learning materials and marks, and can follow and verify the documents they need at graduation. All nine objectives were met in the artefact; the usability and performance parts of objective O5 remain to be completed and reported.
+
+## 8.2 Recommendations
+
+1. Complete the usability study and the free-tier measurements before submission (section 6.6).
+2. Before any real use: legal and data-protection review, a security test, and agreement with a bank or mobile-money partner for live PRN integration.
+3. For universities: publish a graduation timeline, name an owner for graduate documents, release a digital verifiable transcript when a graduate is cleared, and answer tickets within a stated time (see `STUDENT_FEEDBACK_ANALYSIS.md`).
+
+## 8.3 Future work
+
+Live payment partners; digitally signed QR codes and open credential formats; cohort status board and announcements; escalation of overdue tickets; email and SMS notices; file uploads; Google directory synchronisation; audit exports and reports; an offline-first mobile app.
+
+---
+
+## References
+
+Asiimire, A., Masagazi, J. Y., & Turyahabwe, R. (2026). ICT-supported academic management efficiency at Uganda Christian University, Uganda: Experiences of academic management actors. *East African Journal of Education Studies, 9*(4), 359-377. https://doi.org/10.37284/eajes.9.4.6159
+
+Atukunda, P., Khabusi, S. P., & Othieno, J. (2024). Analysis of user satisfaction of e-learning systems in Uganda using DeLone and McLean model. *Discover Education, 3*, Article 194. https://doi.org/10.1007/s44217-024-00304-6
+
+Bezemer, C.-P., & Zaidman, A. (2010). Multi-tenant SaaS applications: Maintenance dream or nightmare? In *Proceedings of the 4th International Joint ERCIM/IWPSE Symposium on Software Evolution* (pp. 88-92). ACM.
+
+Brooke, J. (1996). SUS: A "quick and dirty" usability scale. In P. W. Jordan et al. (Eds.), *Usability Evaluation in Industry* (pp. 189-194). Taylor & Francis.
+
+Chong, F., & Carraro, G. (2006). *Architecture strategies for catching the long tail*. Microsoft Corporation (MSDN).
+
+Clark, D. D., & Wilson, D. R. (1987). A comparison of commercial and military computer security policies. In *Proceedings of the 1987 IEEE Symposium on Security and Privacy* (pp. 184-194). IEEE.
+
+Davis, F. D. (1989). Perceived usefulness, perceived ease of use, and user acceptance of information technology. *MIS Quarterly, 13*(3), 319-340.
+
+DeLone, W. H., & McLean, E. R. (2003). The DeLone and McLean model of information systems success: A ten-year update. *Journal of Management Information Systems, 19*(4), 9-30.
+
+Hevner, A. R., March, S. T., Park, J., & Ram, S. (2004). Design science in information systems research. *MIS Quarterly, 28*(1), 75-105.
+
+*Huria* review. (2026). Digital student management systems in East African higher education: A systematic review of managerial practices. *Huria, 33*(2). https://doi.org/10.61538/huria.v33i2.2118 (authors not shown on the page consulted; complete the citation from the journal's PDF before submission.)
+
+International Committee for Information Technology Standards. (2004). *ANSI/INCITS 359-2004: Role Based Access Control*. https://csrc.nist.gov/projects/role-based-access-control
+
+Lewis, J. R., & Sauro, J. (2018). Item benchmarks for the System Usability Scale. *Journal of Usability Studies, 13*(3), 158-167.
+
+Peffers, K., Tuunanen, T., Rothenberger, M. A., & Chatterjee, S. (2007). A design science research methodology for information systems research. *Journal of Management Information Systems, 24*(3), 45-77.
+
+Sandhu, R. S., Coyne, E. J., Feinstein, H. L., & Youman, C. E. (1996). Role-based access control models. *IEEE Computer, 29*(2), 38-47.
+
+The Independent (Uganda). (n.d.). *Public universities develop new students registration system*. https://www.independent.co.ug/public-universities-develop-new-students-registration-system/
+
+Uganda. (2019). *Data Protection and Privacy Act, 2019* (Act 9 of 2019). https://www.ulii.org/akn/ug/act/2019/9
+
+
+_Note on references._ The *Huria* review lacks author names; complete from the PDF. Statements in section 2.6 on payment reference numbers, W3C Verifiable Credentials and Open Badges are not yet supported by listed sources.
+
+---
+
+# Appendices
+
+## Appendix A: Requirement and test traceability
+
+See `docs/RESEARCH.md`, section 6.1, and section 6.3 above.
+
+## Appendix B: Usability materials
+
+Interview guide, SUS items, consent template and task list are in the proposal (Appendices A to D).
+
+## Appendix C: Repository layout
+
+| Path | Content |
+| --- | --- |
+| `backend/` | Django applications, tests, `scripts/check.sh` |
+| `frontend/` | React application |
+| `docs/` | Proposal, research, architecture, API, deployment, manual, working paper, this report |
+| `render.yaml` | Hosting blueprint |
+
+## Appendix D: Where to run it
+
+README section "Run it on your computer"; demonstration login details are in the manual.
+
+## Appendix E: Course alignment (BIT 3204)
+
+| Course objective or outcome | Evidence |
+| --- | --- |
+| a. Concept and plan for a feasible project | Proposal chapters 1, 6 |
+| b. Requirements and design specifications | Chapter 4; `RESEARCH.md` |
+| c. Process, tools, methods | Chapter 3 |
+| d. Construction, QA, testing, documentation, deployment | Chapters 5, 6; `DEPLOYMENT.md` (deployment configured, not yet performed) |
+| e. Working with a team (supervisor, peers) | _[describe supervisor meetings and peer feedback]_ |
+| i. Proposal, report, manuals | Proposal; this report; `USER_MANUAL.md` |
+| ii. Best practices | Services layer, docstrings, tests, lint, version control |
+| iii. Teamwork | _[to complete]_ |

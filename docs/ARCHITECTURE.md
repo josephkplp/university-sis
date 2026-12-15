@@ -44,6 +44,11 @@ even if user ids coincide. This is covered by `tests/test_isolation.py`.
 | `fees` | Fee categories and structures, invoices, payments, clearance. |
 | `approvals` | Configurable approval chains, requests, decisions. |
 | `automation` | Rules ("when X happens, do Y"), the engine and its log. |
+| `learning` | Course resources, assignments, student submissions and marking. |
+| `credentials` | Graduation clearance, document requests and delivery tracking, issued documents with verification codes. |
+| `support` | Help-desk tickets with reply deadlines. |
+
+`results` also owns degree classes and the CGPA rules; `fees` also owns PRN payment references and partner payment channels.
 
 Each app follows the same layout: `models.py` (data), `services.py` (rules), `serializers.py` and
 `views.py` (HTTP), `urls.py`. Views stay thin; services hold the rules and raise `DomainError`,
@@ -119,6 +124,15 @@ Rules are rows: *trigger*, *action*, *configuration*, *enabled*. Services emit e
 | Secrets | Read from the environment; the app refuses to start in production with the development key |
 
 Not yet done: formal penetration test, audit trail of every read, rate limits beyond login, 2-step verification.
+
+## 8a. Grading, terms, PRN payments and documents
+
+* **Grading and CGPA.** The registrar replaces the grade scale and degree classes as a whole (`results.services.replace_grade_scale`), which validates unique letters and scores, a zero band, non-rising points and at least one pass.
+  `academics.term_system` (semester or trimester) names terms; `grading.retake_policy` (latest, best, all) decides which attempts count in `build_transcript`.
+* **PRN.** `fees/prn.py` makes a 13-digit number with a Luhn check digit. A `PaymentReference` is for one amount and expires; a new one cancels the earlier pending one.
+  Partners authenticate with `Authorization: Channel <key>` (only the SHA-256 hash is stored). `record_payment_by_prn` requires the exact amount and is idempotent on the partner's reference, inside one transaction with the invoice row locked.
+* **Documents.** Issuing a document (through the `documents.issue` approval chain) freezes a snapshot of the data and a 12-character code. `GET /api/verify/<code>/` is public, throttled and returns only minimal fields. Certificates are refused until credits, CGPA and clearance items are met.
+* **Help desk.** A ticket stores its due time from `support.response_hours`; "overdue" is computed, not stored.
 
 ## 9. Frontend
 

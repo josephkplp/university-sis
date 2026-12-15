@@ -178,6 +178,7 @@ segregation of duties), automation (including failures), registration rules and 
 | Document | For |
 | --- | --- |
 | [`docs/PROJECT_PROPOSAL.md`](docs/PROJECT_PROPOSAL.md) | The academic proposal: problem, objectives, method, plan |
+| [`docs/DISSERTATION.md`](docs/DISSERTATION.md) | Final year project report (BIT 3204) |
 | [`docs/RESEARCH.md`](docs/RESEARCH.md) | Literature review and requirements analysis |
 | [`docs/STUDENT_FEEDBACK_ANALYSIS.md`](docs/STUDENT_FEEDBACK_ANALYSIS.md) | Anonymised analysis of graduates' document problems and how the system answers them |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Design, data model, security |
