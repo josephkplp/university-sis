@@ -9,6 +9,7 @@
 | Programme | Bachelor of Science in Computer Science, Year III, Semester II |
 | Supervisor | _[supervisor name]_ |
 | Institution | _[university name]_ |
+| Case context | Nexus International University, Kampala (public information only; see section 1.2) |
 | Date | _[month and year of submission]_ |
 | Source code | https://github.com/josephkplp/university-sis |
 
@@ -80,6 +81,15 @@ The findings are limited. The usability study and performance measurements plann
 A student information system records who was admitted, what each student registered for, the marks they earned, the fees they paid and, finally, the documents they are entitled to receive. Universities in Uganda and the wider region use such systems, and public universities have moved between systems in search of reliability and control of their own data (The Independent, n.d.). Reviews of digital student systems in East African higher education describe both benefits and difficulties, including fragmented systems, infrastructure limits and the need for training and support (*Huria* review, 2026; Asiimire et al., 2026).
 
 Universities are not alike. One has Faculties, Departments and Programme teams; another has Schools and Departments. Marks may be split 40/60 or 30/70. A degree may run on semesters or trimesters. Results may need one approval or two. When these facts are fixed in code, each change waits for a developer. The result is cost, delay and, for students, a system that cannot explain what is happening to their records.
+
+## Case context: Nexus International University
+
+The system is generic, but its design is aimed at a kind of university that Nexus International University (NIU), Kampala, represents. According to its own website and public listings, NIU was founded in 2011 as the Virtual University of Uganda, is accredited by the National Council for Higher Education (NCHE) and licensed by the Government of Uganda, offers programmes online and on campus, and serves students in several countries.
+It also reports regional links, for example a partnership with a Nigerian board for an HND-to-Bachelor's top-up, and recognition of its degrees by authorities abroad (NIU website, accreditation page; Wikipedia, "Nexus International University").
+A university with graduates in many countries has particular needs: payments from abroad, delivery of documents across borders, and proof of authenticity for employers and other universities. Those needs shaped the PRN, courier-delivery and verification features.
+
+**What this report does and does not say about NIU.** It uses only public information about NIU, as context and as the intended kind of adopter. It does not claim that NIU uses or has agreed to use this system, and it makes no statement about NIU's internal processes or performance.
+The WhatsApp group-chat evidence is described separately and anonymously (section 3.2); it is not attributed to any named institution here. If the supervisor and NIU agree, NIU staff and consenting graduates could be interviewed, and the case could then be reported with their permission.
 
 ## 1.2 Problem statement
 
@@ -631,7 +641,11 @@ Interview guide, SUS items, consent template and task list are in the proposal (
 | `docs/` | Proposal, research, architecture, API, deployment, manual, working paper, this report |
 | `render.yaml` | Hosting blueprint |
 
-## Appendix D: Where to run it
+## Appendix D: Sources for the case context
+
+Nexus International University. (n.d.). *Accreditation*. https://niu.ac.ug/?p=3981 · *About NIU*. https://niu.ac.ug/about-niu/ · Wikipedia. *Nexus International University*. https://en.wikipedia.org/wiki/Nexus_International_University. These are the university's own claims and a general encyclopedia; replace Wikipedia with a primary source (for example the NCHE register) before submission.
+
+## Appendix D2: Where to run it
 
 README section "Run it on your computer"; demonstration login details are in the manual.
 

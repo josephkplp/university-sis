@@ -87,6 +87,15 @@ how fees are cleared and how marks are split between coursework and examination 
 Finally, cost and operations matter. Running a separate copy of a system for every institution is expensive to maintain. **Multi-tenant** software serves many customers from one installation while keeping data separate,
 which lowers cost but raises design questions on isolation and customisation (Chong & Carraro, 2006; Bezemer & Zaidman, 2010).
 
+## Case context: Nexus International University
+
+The system is generic, but its design is aimed at a kind of university that Nexus International University (NIU), Kampala, represents. According to its own website and public listings, NIU was founded in 2011 as the Virtual University of Uganda, is accredited by the National Council for Higher Education (NCHE) and licensed by the Government of Uganda, offers programmes online and on campus, and serves students in several countries.
+It also reports regional links, for example a partnership with a Nigerian board for an HND-to-Bachelor's top-up, and recognition of its degrees by authorities abroad (NIU website, accreditation page; Wikipedia, "Nexus International University").
+A university with graduates in many countries has particular needs: payments from abroad, delivery of documents across borders, and proof of authenticity for employers and other universities. Those needs shaped the PRN, courier-delivery and verification features.
+
+**What this proposal does and does not say about NIU.** It uses only public information about NIU, as context and as the intended kind of adopter. It does not claim that NIU uses or has agreed to use this system, and it makes no statement about NIU's internal processes or performance.
+The WhatsApp group-chat evidence is described separately and anonymously (the data collection section); it is not attributed to any named institution here. If the supervisor and NIU agree, NIU staff and consenting graduates could be interviewed, and the case could then be reported with their permission.
+
 ## 1.2 Problem statement
 
 Student information systems commonly (a) assume one organisational structure and one set of rules, (b) need developer effort to change them, and
