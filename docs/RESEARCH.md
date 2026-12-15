@@ -254,7 +254,7 @@ To avoid unsupported claims, the project compares *design approaches* by criteri
 
 ## 11a. Evidence from practice: graduate documents
 
-Informal evidence for F20 to F22 comes from an anonymised student community conversation (themes only; see [`STUDENT_FEEDBACK_ANALYSIS.md`](STUDENT_FEEDBACK_ANALYSIS.md)).
+Informal evidence for F20 to F22 comes from an anonymised **WhatsApp group chat** of graduates (themes only; one-sided; members' individual consent not obtained; see [`STUDENT_FEEDBACK_ANALYSIS.md`](STUDENT_FEEDBACK_ANALYSIS.md)).
 Graduates who had completed a ceremony still had no certificate or transcript, did not know which obligations remained, had no channel with an owner and deadline for complaints, needed delivery abroad,
 and worried whether the degree would be accepted for further study. The source is one-sided and small; it is used to shape requirements, not to draw conclusions about causes.
 Related practice to review in the next iteration: verifiable credentials (W3C Verifiable Credentials Data Model; Open Badges) and national or regional qualification-recognition frameworks. These are named from memory and **must be checked against the primary sources before citation**.

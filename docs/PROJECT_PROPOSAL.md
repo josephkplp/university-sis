@@ -255,6 +255,9 @@ generalise statistically.
 
 ## 3.3 Data collection
 
+**Data source disclosed.** One secondary source is a **WhatsApp group-chat export** of graduates of a university (institution withheld), covering about three days and about 100 messages in December 2026, which was made available to the author. It was read as a **thematic, informal source of requirements evidence**. It is anonymised here (no names, numbers, institution or quotations), it is one-sided, and the consent of the group members to use it was not obtained individually; the use is therefore limited to unattributed themes, and it should be replaced or confirmed by interviews with consenting participants.
+
+
 | Method | Purpose | Instrument | Timing |
 | --- | --- | --- | --- |
 | Document and literature review | Requirements, context | Review matrix (`RESEARCH.md`) | Weeks 1-2 |
@@ -616,7 +619,7 @@ Branch workflow (`dev` for work, `main` for reviewed releases); local checks bef
   and gives data subjects rights, including access, prevention of processing, **rights in relation to automated decision-taking** (section 27), and rectification or erasure (section 28).
   The design responds by: limiting access by role and unit; recording approval decisions; and keeping **decisions about marks and student status with people**, using automation only for routine steps that follow stated rules.
   Legal review would be required before a real deployment.
-* **Third-party material.** A real group-chat export was used only as informal requirements evidence. It is anonymised: no names, numbers, institution or quotations appear in the repository (`STUDENT_FEEDBACK_ANALYSIS.md`). It is one-sided and is not used to make claims about any institution.
+* **Third-party material.** A real **WhatsApp group-chat export** of graduates, made available to the author, was used only as informal requirements evidence; individual consent of its members was not obtained, so only unattributed themes are used. It is anonymised: no names, numbers, institution or quotations appear in the repository (`STUDENT_FEEDBACK_ANALYSIS.md`). It is one-sided and is not used to make claims about any institution.
 * **Payments.** The system never stores card or account numbers. Partner keys are hashed. The sandbox payment button exists for demonstration only and is off unless the server is configured for it.
 * **Public verification.** The public check returns only name, programme, classification, issue date and validity (data minimisation); it is rate limited.
 * **Participants.** Informed consent (Appendix C); voluntary participation; right to withdraw; anonymous reporting; no collection of unnecessary personal data.

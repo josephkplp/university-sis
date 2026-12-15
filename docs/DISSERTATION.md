@@ -84,7 +84,7 @@ Universities are not alike. One has Faculties, Departments and Programme teams; 
 ## 1.2 Problem statement
 
 1. **Rigid structure and rules.** Hierarchy, roles, grading, calendars and approvals are hard-coded in many systems, so a university cannot adapt the system to its own rules.
-2. **Hidden status.** Students often cannot see which obligation is holding a document, whether a request is moving, or who is responsible. An anonymised student community conversation analysed during this project (see `docs/STUDENT_FEEDBACK_ANALYSIS.md`) showed graduates who had attended a ceremony and paid every fee they knew of, still without certificates or transcripts, with no owner and no reply time for their complaints, and with needs (delivery abroad, verification for further study) that no process addressed. The source is one-sided, so it is used for requirements only.
+2. **Hidden status.** Students often cannot see which obligation is holding a document, whether a request is moving, or who is responsible. An anonymised **WhatsApp group chat** of graduates, analysed during this project (see `docs/STUDENT_FEEDBACK_ANALYSIS.md`) showed graduates who had attended a ceremony and paid every fee they knew of, still without certificates or transcripts, with no owner and no reply time for their complaints, and with needs (delivery abroad, verification for further study) that no process addressed. The source is one-sided, so it is used for requirements only.
 3. **Manual payment matching.** Where payments are recorded by hand, students and finance staff spend time matching bank slips to invoices.
 4. **Isolation and integrity.** A system serving many universities must keep their data apart, and records such as marks must not be changed by one person alone.
 
@@ -122,7 +122,7 @@ Universities are not alike. One has Faculties, Departments and Programme teams; 
 
 **Out of scope:** creation of Google accounts and directory synchronisation; live contracts with banks or mobile-money providers; native mobile app; file uploads; timetable optimisation; digitally signed QR codes; integration with national regulators.
 
-**Limitations.** No real student data was used. The usability study and free-tier performance measurements are not complete at the time of writing. The student chat evidence is informal.
+**Limitations.** No real student records were used (the only real material is the anonymised WhatsApp group-chat themes described in section 3.2). The usability study and free-tier performance measurements are not complete at the time of writing. The student chat evidence is informal.
 
 ## 1.6 Significance
 
@@ -190,7 +190,9 @@ The sources describe adoption, satisfaction and organisational factors. They do 
 
 * Review of literature and public information on university systems (Chapter 2).
 * A stakeholder brief from the client-side perspective of the project owner: universities must define their own hierarchy, assistants and rules; routine official steps may be automated but personal student work must stay with students; the interface must be modern and usable on phones.
-* Analysis of an anonymised student community conversation about delayed certificates (themes only).
+* Thematic analysis of a **WhatsApp group chat** of graduates about delayed certificates and transcripts (themes only; anonymised; see below and `docs/STUDENT_FEEDBACK_ANALYSIS.md`).
+
+**Data source disclosed.** One secondary source is a **WhatsApp group-chat export** of graduates of a university (institution withheld), covering about three days and about 100 messages in December 2026, which was made available to the author. It was read as a **thematic, informal source of requirements evidence**. It is anonymised here (no names, numbers, institution or quotations), it is one-sided, and the consent of the group members to use it was not obtained individually; the use is therefore limited to unattributed themes, and it should be replaced or confirmed by interviews with consenting participants.
 * Interviews with university staff and students were **planned** (guide in the proposal, Appendix A) but **not carried out** at the time of writing.
 
 ## 3.3 Development process
@@ -219,7 +221,7 @@ A feature was done when its rule was in a service function with a docstring, at 
 
 ## 3.6 Ethical considerations
 
-Invented data only; no real student records. A real group-chat export was used only as anonymised themes, without names, numbers, institution or quotations. Payments: no card or account numbers are stored; partner keys are hashed. The public verification page returns minimal data and is rate limited. Participants in any future study need informed consent, voluntary participation and anonymity.
+Invented data in the system; no real student records. A real **WhatsApp group-chat export** was used only as anonymised themes, without names, numbers, institution or quotations. Payments: no card or account numbers are stored; partner keys are hashed. The public verification page returns minimal data and is rate limited. Participants in any future study need informed consent, voluntary participation and anonymity.
 
 ---
 
@@ -543,7 +545,7 @@ These results must be entered before submission; this report does not claim them
 
 **What worked.** Treating differences between universities as data kept one code base. The service layer made rules readable and testable. Scope plus approval chains gave a credible answer to "who may do what" without per-university code. Changing the payment design after the project owner asked for students to generate their own PRNs improved the product: the exact amount and expiry made automatic matching safe.
 
-**What the student chat taught.** The problems were failures of information, not of storage. Features that expose status, holders, deadlines and verification address that, but they do not make a university answer on time. A system can show an overdue ticket; people must still act. Recognition of a degree by another institution is decided by that institution, so the system can supply proof of authenticity, not acceptance.
+**What the WhatsApp group chat taught.** The problems were failures of information, not of storage. Features that expose status, holders, deadlines and verification address that, but they do not make a university answer on time. A system can show an overdue ticket; people must still act. Recognition of a degree by another institution is decided by that institution, so the system can supply proof of authenticity, not acceptance.
 
 **Threats to validity.** The evaluation used invented configurations designed by the author, which risks confirming the design. The chat evidence is one-sided. The tests show that rules behave as intended, not that the rules are the right ones for any real university. Several references were cited from memory or lack complete author details and need checking.
 

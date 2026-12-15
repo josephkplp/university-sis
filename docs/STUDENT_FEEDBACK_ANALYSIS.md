@@ -1,9 +1,12 @@
-# Analysis of a student community conversation, and how the system responds
+# Analysis of a WhatsApp group chat of graduates, and how the system responds
 
-**Status:** project working paper · **Method:** thematic reading of one group-chat export (about 100 messages over three days, December 2026)
+**Status:** project working paper · **Method:** thematic reading of one **WhatsApp group-chat export** (about 100 messages over three days, December 2026)
 **Privacy:** the chat is **anonymised here**. No names, phone numbers, institution name or verbatim quotations are reproduced. Only themes are reported.
 
 ## 1. Why this document exists
+
+**Data source disclosed.** One secondary source is a **WhatsApp group-chat export** of graduates of a university (institution withheld), covering about three days and about 100 messages in December 2026, which was made available to the author. It was read as a **thematic, informal source of requirements evidence**. It is anonymised here (no names, numbers, institution or quotations), it is one-sided, and the consent of the group members to use it was not obtained individually; the use is therefore limited to unattributed themes, and it should be replaced or confirmed by interviews with consenting participants.
+
 
 While developing the system, a conversation from a student group chat of an online university with graduates in several countries was shared as a real-world example
 of what goes wrong when a student information process is opaque. It is used here as **requirements evidence** (a small, informal, one-sided data source), not as a finding about any institution.
