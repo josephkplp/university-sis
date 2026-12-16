@@ -112,6 +112,11 @@ DEFINITIONS = {
     "marks.exam_max": (60, _number(1, 100), "Maximum exam mark"),
     "fees.clearance_percent": (100, _number(0, 100), "Percent of the invoice that must be paid to be cleared"),
     "registration.require_fee_clearance": (True, _boolean, "Block course registration until fees are cleared"),
+    "registration.mode": (
+        "self",
+        _choice("self", "request", "assigned"),
+        "How students get their courses: self (they register), request (a coordinator accepts or rejects), assigned (a coordinator assigns the term's courses and the student accepts)",
+    ),
     "registration.allow_register": (True, _boolean, "Let students register for courses themselves"),
     "registration.allow_drop": (True, _boolean, "Let students drop courses themselves while registration is open"),
     "registration.kinds": (

@@ -1,0 +1,83 @@
+/** Coordinator: assign the term's courses to a programme's students, and accept or reject requests. */
+import { Alert, Box, Button, Card, CardContent, Checkbox, Chip, FormControlLabel, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { useState } from "react";
+import { errorText, useAssignCoursesMutation, useCoordinationOptionsQuery, useCoordinationQueueQuery, useDecideRegistrationMutation } from "../api/api";
+import { Async, Empty, Page } from "../components/Page";
+import { useToast } from "../components/Toast";
+
+export default function CoordinatorPage() {
+  const toast = useToast();
+  const options = useCoordinationOptionsQuery();
+  const queue = useCoordinationQueueQuery();
+  const [assign, { isLoading }] = useAssignCoursesMutation();
+  const [decide] = useDecideRegistrationMutation();
+  const [programme, setProgramme] = useState<number | "">("");
+  const [chosen, setChosen] = useState<number[]>([]);
+  const [reasons, setReasons] = useState<Record<number, string>>({});
+
+  const send = async () => {
+    if (programme === "") return;
+    const res = await assign({ programme, offerings: chosen });
+    if ("error" in res) toast.show(errorText(res.error), "error");
+    else toast.show(`Offered to students: ${res.data.assigned}. Skipped (already offered or registered): ${res.data.skipped}.`);
+  };
+  const act = async (id: number, action: "approve" | "reject" | "approve-drop" | "reject-drop") => {
+    const res = await decide({ id, action, note: reasons[id] ?? "" });
+    if ("error" in res) toast.show(errorText(res.error), "error");
+    else toast.show("Done. The student has been told.");
+  };
+
+  const requests = queue.data?.filter((r) => r.status === "requested") ?? [];
+  const drops = queue.data?.filter((r) => r.drop_requested) ?? [];
+  const offered = queue.data?.filter((r) => r.status === "assigned") ?? [];
+
+  const Row = ({ r, kind }: { r: NonNullable<typeof queue.data>[number]; kind: "register" | "drop" }) => (
+    <Card><CardContent>
+      <Typography fontWeight={600}>{r.student_name} · {r.student_number}</Typography>
+      <Typography variant="body2" color="text.secondary">{kind === "drop" ? "wants to drop" : "asks to register for"} {r.course_code} {r.course_title} · {r.credits} credits{r.note && kind === "drop" ? ` · "${r.note}"` : ""}</Typography>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mt: 1.5 }}>
+        <TextField size="small" label="Reason (shown to the student when rejecting)" value={reasons[r.id] ?? ""} onChange={(e) => setReasons({ ...reasons, [r.id]: e.target.value })} sx={{ flex: 1 }} />
+        <Button variant="contained" onClick={() => act(r.id, kind === "drop" ? "approve-drop" : "approve")}>Accept</Button>
+        <Button color="error" onClick={() => act(r.id, kind === "drop" ? "reject-drop" : "reject")}>Reject</Button>
+      </Stack>
+    </CardContent></Card>
+  );
+
+  return (
+    <Page title="Course coordination" subtitle="Choose the courses your students take this term. They accept to join. You also decide requests to register or drop.">
+      <Async loading={options.isLoading} error={options.error}>
+        {options.data && (
+          <Card sx={{ mb: 3 }}><CardContent>
+            <Typography variant="h6" sx={{ mb: 1.5 }}>Assign this term's courses</Typography>
+            <Stack spacing={2} sx={{ maxWidth: 640 }}>
+              <TextField select label="Programme" value={programme} onChange={(e) => setProgramme(Number(e.target.value))} helperText="Every active student of the programme is offered the courses you tick.">
+                {options.data.programmes.map((p) => <MenuItem key={p.id} value={p.id}>{p.name} ({p.students} active students)</MenuItem>)}
+              </TextField>
+              <Box>
+                {options.data.offerings.length === 0 && <Alert severity="info">No courses are on offer for the current term yet.</Alert>}
+                {options.data.offerings.map((o) => (
+                  <FormControlLabel key={o.id} sx={{ display: "flex" }} label={`${o.course_code} · ${o.course_title} (${o.credits} credits)`}
+                    control={<Checkbox checked={chosen.includes(o.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, o.id] : chosen.filter((x) => x !== o.id))} />} />
+                ))}
+              </Box>
+              <Button variant="contained" disabled={isLoading || programme === "" || chosen.length === 0} onClick={send} sx={{ alignSelf: "flex-start" }}>Offer to students</Button>
+            </Stack>
+          </CardContent></Card>
+        )}
+      </Async>
+
+      <Async loading={queue.isLoading} error={queue.error}>
+        <Typography variant="h6" sx={{ mb: 1 }}>Requests to register</Typography>
+        {requests.length ? <Stack spacing={1.5} sx={{ mb: 3 }}>{requests.map((r) => <Row key={r.id} r={r} kind="register" />)}</Stack> : <Box sx={{ mb: 3 }}><Empty text="No registration requests." /></Box>}
+        <Typography variant="h6" sx={{ mb: 1 }}>Requests to drop</Typography>
+        {drops.length ? <Stack spacing={1.5} sx={{ mb: 3 }}>{drops.map((r) => <Row key={r.id} r={r} kind="drop" />)}</Stack> : <Box sx={{ mb: 3 }}><Empty text="No drop requests." /></Box>}
+        <Typography variant="h6" sx={{ mb: 1 }}>Offered, waiting for the student</Typography>
+        {offered.length ? (
+          <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+            {offered.map((r) => <Chip key={r.id} variant="outlined" label={`${r.student_number} · ${r.course_code}`} />)}
+          </Stack>
+        ) : <Empty text="Nothing waiting for a student to accept." />}
+      </Async>
+    </Page>
+  );
+}

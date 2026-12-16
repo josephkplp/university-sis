@@ -34,6 +34,10 @@ export interface OrgUnit {
   id: number; name: string; code: string; level: number; level_name: string;
   parent: number | null; children?: OrgUnit[];
 }
+export interface CoordinationOptions {
+  programmes: { id: number; name: string; students: number }[];
+  offerings: { id: number; course_code: string; course_title: string; credits: number }[];
+}
 export interface Programme { id: number; unit: number; name: string; code: string }
 export interface Semester { id: number; year_label: string; number: number; is_current: boolean; registration_open: boolean }
 export interface Offering {
@@ -43,6 +47,7 @@ export interface Offering {
 export interface RegistrationRow {
   id: number; student: number; offering: number; status: string; kind: string;
   course_code: string; course_title: string; credits: number;
+  drop_requested?: boolean; note?: string; student_name?: string; student_number?: string; status_label?: string;
 }
 export interface ResultRow {
   id: number; registration: number; course_code: string; student_number: string;

@@ -60,6 +60,7 @@ export function navFor(profile: Profile): NavItem[] {
   if (can(profile, "students.view")) items.push({ to: "/students", label: "Students", icon: <GroupsIcon />, group: "Work" });
   if (can(profile, "staff.view")) items.push({ to: "/staff-records", label: "Staff", icon: <BadgeIcon />, group: "Work" });
   if (canAny(profile, "marks.enter", "marks.override")) items.push({ to: "/marks", label: "Marks", icon: <AssignmentIcon />, group: "Work" });
+  if (can(profile, "registration.coordinate")) items.push({ to: "/coordination", label: "Course coordination", icon: <FactCheckIcon />, group: "Work" });
   if (canAny(profile, "marks.enter", "marks.override")) items.push({ to: "/teaching", label: "Teaching", icon: <MenuBookIcon />, group: "Work" });
   if (canAny(profile, "documents.manage", "clearance.manage")) items.push({ to: "/desk", label: "Document desk", icon: <DescriptionIcon />, group: "Work" });
   if (can(profile, "tickets.handle")) items.push({ to: "/tickets", label: "Student tickets", icon: <SupportAgentIcon />, group: "Work" });

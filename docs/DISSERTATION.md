@@ -110,14 +110,14 @@ If the supervisor and NIU agree, NIU staff and consenting graduates could be int
 
 | # | Specific objective | Measurable outcome | Status |
 | --- | --- | --- | --- |
-| O1 | Review the literature and derive requirements | Requirements F1 to F23, N1 to N9 | Done |
+| O1 | Review the literature and derive requirements | Requirements F1 to F26, N1 to N9 | Done |
 | O2 | Design a data and security model in which a university defines hierarchy, roles, rules and approval chains | Architecture document, data model | Done |
 | O3 | Implement admissions, registration, results, fees, approvals, automation and Google Workspace sign-in | Working system; each requirement tested | Done (Google sign-in tested with mocked tokens only) |
 | O4 | Implement and verify isolation between universities | Cross-tenant tests pass | Done |
 | O5 | Evaluate correctness, security properties and usability; host a demonstration | Tests, SUS, public demo | Tests done; usability study not yet carried out; hosting configured, not deployed (section 6.6) |
 | O6 | Registrar-owned grading, degree classes, retake policy; semester or trimester calendar with CGPA | Scenarios S9, S10 | Done |
 | O7 | Student-generated PRN payments with a safe partner interface | Tests for amount, expiry, replay, revoked key | Done (sandbox only) |
-| O8 | Transparent graduation documents: clearance, tracking, delivery options, help desk, verification | Scenarios S11 to S15 | Done |
+| O8 | Transparent graduation documents: clearance, tracking, delivery options, help desk, verification | Scenarios S11 to S18 | Done |
 | O9 | Students access resources, assignments and marks | Tests of access by registration | Done |
 
 ## 1.4 Research questions
@@ -231,7 +231,7 @@ A feature was done when its rule was in a service function with a docstring, at 
 | Evidence | Method | Status |
 | --- | --- | --- |
 | Correctness and isolation | Automated tests and a scripted live end-to-end run | Done |
-| Configurability | Scenarios S1 to S15 | Covered by tests and the run (6.3) |
+| Configurability | Scenarios S1 to S18 | Covered by tests and the run (6.3) |
 | Usability | Task-based test and SUS on phones | Not yet carried out (6.6) |
 | Performance | Response times; cold start on the free tier | Response times measured locally (6.6); free-tier cold start not measured |
 
@@ -271,6 +271,9 @@ Invented data in the system; no real student records. A real **WhatsApp group-ch
 | F20 | Graduation clearance with named items; certificate refused until cleared |
 | F21 | Document requests with delivery options, timeline and courier tracking |
 | F22 | Issued documents have a code and QR; public verification; help desk with deadlines |
+| F24 | Each role has its own home page (student, lecturer, coordinator, registry, finance, admissions, administrator) showing its own figures and shortcuts |
+| F25 | The university decides whether students register and drop themselves, and each switch hides the button and is enforced by the server |
+| F26 | A Programme Coordinator, a lecturer within a unit, assigns the term's courses to a programme's students who accept to join, or accepts or rejects student requests to register or drop; the way is a university rule (`self`, `request`, `assigned`) |
 | F23 | Continuing students generate, at once and without approval, a statement of their approved results to date that employers can verify online; the university can switch it off |
 
 ### Non-functional
@@ -434,7 +437,7 @@ Mobile first (bottom navigation on phones, side menu on larger screens), navigat
 | Part | Size (approx.) |
 | --- | --- |
 | Back-end application code (14 apps, excluding migrations and tests) | 9,300 lines |
-| Back-end tests | 1,904 lines, 140 tests |
+| Back-end tests | 1,989 lines, 147 tests |
 | Front-end code (TypeScript) | 5,500 lines |
 | Containers and deployment | 2 Dockerfiles, 3 compose files, 1 Caddyfile, backup and restore scripts |
 | Documentation | proposal, research, architecture, API, deployment, manual, demonstration script, working paper, this report |
@@ -526,7 +529,7 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 
 | Check | Result (16 December 2026) |
 | --- | --- |
-| Back-end tests | 140 run, 140 passed (about 2 minutes, in parallel) |
+| Back-end tests | 147 run, 147 passed (about 2 minutes, in parallel) |
 | Lint (ruff, docstring rules) | No findings |
 | Django system check and `makemigrations --check` | Clean |
 | Front-end type check | No errors |
@@ -548,6 +551,8 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 | F17, F18 | `PrnPaymentTests` |
 | F19 | `LearningTests` |
 | F20 to F23 | `DocumentTests`, `ResultsStatementTests`, `SupportTests` |
+| F24 | Checked on screen for student, lecturer and registrar (`frontend/src/pages/home`) |
+| F25, F26 | `RegistrationRuleTests`, `CoordinationTests` |
 | N1 | `TenantIsolationTests` |
 
 | Scenario | Outcome |
@@ -564,6 +569,9 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 | S12 Certificate blocked by one clearance item | Passed: message named "Department, Library" until cleared |
 | S13 Courier delivery | Passed: tracking reference shown to the student |
 | S14 Overdue ticket | Passed |
+| S16 Assigned courses: coordinator assigns, student accepts, a full course is refused on acceptance, declined offers end | Passed in tests |
+| S17 Request mode: coordinator accepts or rejects with a reason; drop needs the coordinator | Passed in tests |
+| S18 Only a coordinator in scope can decide or assign | Passed: lecturer, student and other units refused |
 | S15 Continuing student gets a verifiable statement of results | Passed in tests: issued at once, public check shows results to date, same-day repeat reuses it, none without approved results |
 
 ## 6.4a Deployment end-to-end runs

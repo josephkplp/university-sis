@@ -11,6 +11,11 @@ type Values = Record<string, unknown>;
 /** Settings that are a fixed choice rather than free text. */
 const CHOICES: Record<string, { value: string; label: string }[]> = {
   "academics.term_system": [{ value: "semester", label: "Semesters (2 per year)" }, { value: "trimester", label: "Trimesters (3 per year)" }],
+  "registration.mode": [
+    { value: "self", label: "Students register themselves" },
+    { value: "request", label: "Students ask; the coordinator accepts or rejects" },
+    { value: "assigned", label: "The coordinator assigns the term's courses; students accept" },
+  ],
   "grading.retake_policy": [{ value: "latest", label: "Latest attempt" }, { value: "best", label: "Best attempt" }, { value: "all", label: "Every attempt" }],
 };
 

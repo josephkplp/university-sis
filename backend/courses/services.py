@@ -45,13 +45,16 @@ def add_slot(offering, weekday, start_time, end_time, venue):
 
 
 @transaction.atomic
-def register_student(student, offering, kind="normal", enforce_fees=True):
+def register_student(student, offering, kind="normal", enforce_fees=True, by_staff=False):
     """Register ``student`` for ``offering`` after checking every rule.
 
     Rules, in order: student is active; registration is open for the
     semester; not already registered; capacity left; prerequisites passed;
     credit limit of the programme not exceeded; no timetable clash with the
     student's other courses; fees cleared per the university's policy.
+    ``by_staff`` is set when a coordinator's decision or the student's acceptance of
+    an assigned course completes the registration, so the self-registration switch
+    does not apply.
 
     Raises:
         DomainError: with a specific ``code`` for the first rule that fails.
@@ -66,7 +69,7 @@ def register_student(student, offering, kind="normal", enforce_fees=True):
     )
     semester = offering.semester
 
-    if not get_setting("registration.allow_register"):
+    if not by_staff and not get_setting("registration.allow_register"):
         raise DomainError("Your university does not let students register themselves; see the registry.", "register_disabled")
     if kind not in get_setting("registration.kinds"):
         raise DomainError(f"Unknown registration kind '{kind}'.", "bad_kind")
@@ -117,13 +120,175 @@ def register_student(student, offering, kind="normal", enforce_fees=True):
         if not cleared:
             raise DomainError(reason, "fees_not_cleared")
 
-    if existing:  # re-registering after a drop
+    if existing:  # re-registering after a drop, or completing a request or an assignment
         existing.status = Registration.Status.REGISTERED
         existing.dropped_at = None
+        existing.drop_requested = False
+        existing.note = ""
         existing.kind = kind
-        existing.save(update_fields=["status", "dropped_at", "kind"])
+        existing.save(update_fields=["status", "dropped_at", "kind", "drop_requested", "note"])
         return existing
     return Registration.objects.create(student=student, offering=offering, kind=kind)
+
+
+def submit_registration(student, offering, kind="normal"):
+    """Register a student the way the university has set it up (own registration).
+
+    ``self``: registered at once. ``request``: every rule is checked now, then the
+    request waits for a coordinator. ``assigned``: students cannot pick courses;
+    the coordinator assigns them.
+
+    Raises:
+        DomainError: ``assigned_mode`` or any rule of :func:`register_student`.
+
+    """
+    mode = get_setting("registration.mode")
+    if mode == "assigned":
+        raise DomainError("Your coordinator assigns your courses each term; accept them under My courses.", "assigned_mode")
+    if mode == "self":
+        return register_student(student, offering, kind)
+    if not get_setting("registration.allow_register"):
+        raise DomainError("Your university does not let students register themselves; see the registry.", "register_disabled")
+    # Run every rule now without keeping the registration, so the student hears of a problem at once.
+    try:
+        with transaction.atomic():
+            register_student(student, offering, kind, by_staff=True)
+            raise _Rollback
+    except _Rollback:
+        pass
+    registration, _ = Registration.objects.update_or_create(
+        student=student, offering=offering,
+        defaults={"status": Registration.Status.REQUESTED, "kind": kind, "drop_requested": False, "note": "", "dropped_at": None},
+    )
+    return registration
+
+
+class _Rollback(Exception):
+    """Raised on purpose to undo a trial registration."""
+
+
+def _notify_student(registration, title, body=""):
+    """Tell the student about a decision on one of their registrations."""
+    from core.notifications import notify
+
+    notify(registration.student.user, title, body or f"{registration.offering.course.code} {registration.offering.course.title}")
+
+
+@transaction.atomic
+def decide_request(registration, approve, by, note=""):
+    """Accept or reject a student's registration request (coordinator).
+
+    Raises:
+        DomainError: ``not_requested`` when there is no pending request, or any registration rule when accepting.
+
+    """
+    registration = Registration.objects.select_for_update().get(pk=registration.pk)
+    if registration.status != Registration.Status.REQUESTED:
+        raise DomainError("There is no pending request for this course.", "not_requested")
+    if approve:
+        registration = register_student(registration.student, registration.offering, registration.kind, by_staff=True)
+        _notify_student(registration, "Registration accepted")
+    else:
+        registration.status = Registration.Status.REJECTED
+        registration.note = note[:300]
+        registration.save(update_fields=["status", "note"])
+        _notify_student(registration, "Registration rejected", note)
+    return registration
+
+
+@transaction.atomic
+def assign_courses(offerings, students, by, kind="normal"):
+    """Assign courses to students for the term (coordinator); each student then accepts or declines.
+
+    Students who already hold, or have been offered, a course are skipped.
+
+    Returns:
+        dict: ``{"assigned": n, "skipped": n}``.
+
+    """
+    if kind not in get_setting("registration.kinds"):
+        raise DomainError(f"Unknown registration kind '{kind}'.", "bad_kind")
+    assigned = skipped = 0
+    for offering in offerings:
+        for student in students:
+            if student.status != Student.Status.ACTIVE:
+                skipped += 1
+                continue
+            existing = Registration.objects.filter(student=student, offering=offering).first()
+            if existing and existing.status in (Registration.Status.REGISTERED, Registration.Status.ASSIGNED):
+                skipped += 1
+                continue
+            reg, _ = Registration.objects.update_or_create(
+                student=student, offering=offering,
+                defaults={"status": Registration.Status.ASSIGNED, "kind": kind, "drop_requested": False, "note": "", "dropped_at": None},
+            )
+            _notify_student(reg, "A course was assigned to you", f"{offering.course.code} {offering.course.title}: open My courses to accept it.")
+            assigned += 1
+    return {"assigned": assigned, "skipped": skipped}
+
+
+@transaction.atomic
+def answer_assignment(registration, accept):
+    """Accept (join the course, every rule checked) or decline an assigned course.
+
+    Raises:
+        DomainError: ``not_assigned`` or any registration rule when accepting.
+
+    """
+    registration = Registration.objects.select_for_update().get(pk=registration.pk)
+    if registration.status != Registration.Status.ASSIGNED:
+        raise DomainError("This course was not assigned to you.", "not_assigned")
+    if accept:
+        return register_student(registration.student, registration.offering, registration.kind, by_staff=True)
+    registration.status = Registration.Status.DECLINED
+    registration.save(update_fields=["status"])
+    return registration
+
+
+@transaction.atomic
+def request_drop(registration, reason=""):
+    """Record a student's request to drop; the coordinator decides.
+
+    Raises:
+        DomainError: ``not_registered`` or ``has_results``.
+
+    """
+    registration = Registration.objects.select_for_update().get(pk=registration.pk)
+    if registration.status != Registration.Status.REGISTERED:
+        raise DomainError("This registration is not active.", "not_registered")
+    if hasattr(registration, "result"):
+        raise DomainError("Marks already exist for this course.", "has_results")
+    registration.drop_requested = True
+    registration.note = reason[:300]
+    registration.save(update_fields=["drop_requested", "note"])
+    return registration
+
+
+@transaction.atomic
+def decide_drop(registration, approve, by, note=""):
+    """Accept (the course is dropped) or reject a drop request (coordinator).
+
+    Raises:
+        DomainError: ``no_drop_request``.
+
+    """
+    registration = Registration.objects.select_for_update().get(pk=registration.pk)
+    if not registration.drop_requested or registration.status != Registration.Status.REGISTERED:
+        raise DomainError("There is no pending drop request for this course.", "no_drop_request")
+    if approve:
+        if hasattr(registration, "result"):
+            raise DomainError("Marks already exist for this course.", "has_results")
+        registration.status = Registration.Status.DROPPED
+        registration.dropped_at = timezone.now()
+        registration.drop_requested = False
+        registration.save(update_fields=["status", "dropped_at", "drop_requested"])
+        _notify_student(registration, "Drop accepted")
+    else:
+        registration.drop_requested = False
+        registration.note = note[:300]
+        registration.save(update_fields=["drop_requested", "note"])
+        _notify_student(registration, "Drop request rejected", note)
+    return registration
 
 
 @transaction.atomic

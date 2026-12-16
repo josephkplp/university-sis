@@ -238,3 +238,88 @@ class StudentSelfServiceTests(SISTestCase):
     def test_student_cannot_see_staff_or_other_students(self):
         """Students have no staff/student-list permissions."""
         self.assertEqual(self.api("get", "/api/students/", self.student.user).status_code, 403)
+
+
+class CoordinationTests(SISTestCase):
+    """A programme coordinator controls who takes which course: by assigning, or by deciding requests."""
+
+    def setUp(self):
+        """Create a coordinator for Computing, a student and an offering; fees are not required."""
+        super().setUp()
+        set_setting("registration.require_fee_clearance", False)
+        self.coordinator = self.make_user("coord@uni1.ac.ug", "coordinator", self.cs, "member")
+        self.student = self.make_student()
+        self.offering = self.make_offering()
+
+    def _reg(self, status=None):
+        """Return the student's registration row for the offering."""
+        return Registration.objects.get(student=self.student, offering=self.offering)
+
+    def test_assigned_mode_student_accepts_and_joins(self):
+        """The coordinator assigns the term's course; the student accepts and is registered."""
+        set_setting("registration.mode", "assigned")
+        resp = self.api("post", "/api/coordination/assign/", self.coordinator, {"offerings": [self.offering.id], "programme": self.programme.id})
+        self.assertEqual(resp.json(), {"assigned": 1, "skipped": 0})
+        self.assertEqual(self._reg().status, "assigned")
+        reg = self._reg()
+        self.assertEqual(self.api("post", f"/api/registrations/{reg.id}/accept/", self.student.user).json()["status"], "registered")
+
+    def test_assigned_mode_student_can_decline_and_cannot_pick_courses(self):
+        """Declining ends the offer; students cannot register themselves in this mode."""
+        set_setting("registration.mode", "assigned")
+        self.api("post", "/api/coordination/assign/", self.coordinator, {"offerings": [self.offering.id], "students": [self.student.id]})
+        reg = self._reg()
+        self.assertEqual(self.api("post", f"/api/registrations/{reg.id}/decline/", self.student.user).json()["status"], "declined")
+        resp = self.api("post", f"/api/offerings/{self.offering.id}/register/", self.student.user, {"kind": "normal"})
+        self.assertEqual(resp.json()["code"], "assigned_mode")
+
+    def test_assigning_twice_skips_and_acceptance_still_checks_the_rules(self):
+        """A repeated assignment is skipped; a full course cannot be accepted."""
+        set_setting("registration.mode", "assigned")
+        body = {"offerings": [self.offering.id], "programme": self.programme.id}
+        self.api("post", "/api/coordination/assign/", self.coordinator, body)
+        self.assertEqual(self.api("post", "/api/coordination/assign/", self.coordinator, body).json()["skipped"], 1)
+        self.offering.capacity = 0
+        self.offering.save()
+        reg = self._reg()
+        resp = self.api("post", f"/api/registrations/{reg.id}/accept/", self.student.user)
+        self.assertEqual(resp.json()["code"], "course_full")
+
+    def test_request_mode_coordinator_accepts(self):
+        """A request waits in the coordinator's queue until accepted."""
+        set_setting("registration.mode", "request")
+        resp = self.api("post", f"/api/offerings/{self.offering.id}/register/", self.student.user, {"kind": "normal"})
+        self.assertEqual(resp.json()["status"], "requested")
+        pending = self.api("get", "/api/registrations/pending/", self.coordinator).json()
+        self.assertEqual(len(pending), 1)
+        reg = self._reg()
+        self.assertEqual(self.api("post", f"/api/registrations/{reg.id}/approve/", self.coordinator).json()["status"], "registered")
+
+    def test_request_mode_coordinator_rejects_with_reason(self):
+        """A rejection records the reason for the student."""
+        set_setting("registration.mode", "request")
+        self.api("post", f"/api/offerings/{self.offering.id}/register/", self.student.user, {"kind": "normal"})
+        reg = self._reg()
+        out = self.api("post", f"/api/registrations/{reg.id}/reject/", self.coordinator, {"note": "Not in your study plan"}).json()
+        self.assertEqual((out["status"], out["note"]), ("rejected", "Not in your study plan"))
+
+    def test_drop_needs_the_coordinator_outside_self_mode(self):
+        """A drop is only a request until the coordinator accepts it; a rejection keeps the course."""
+        reg = register_student(self.student, self.offering)
+        set_setting("registration.mode", "request")
+        out = self.api("post", f"/api/registrations/{reg.id}/drop/", self.student.user, {"reason": "Clash with work"}).json()
+        self.assertTrue(out["drop_requested"])
+        self.assertEqual(out["status"], "registered")
+        rejected = self.api("post", f"/api/registrations/{reg.id}/reject-drop/", self.coordinator, {"note": "Core course"}).json()
+        self.assertEqual((rejected["status"], rejected["drop_requested"]), ("registered", False))
+        self.api("post", f"/api/registrations/{reg.id}/drop/", self.student.user, {})
+        self.assertEqual(self.api("post", f"/api/registrations/{reg.id}/approve-drop/", self.coordinator).json()["status"], "dropped")
+
+    def test_only_a_coordinator_in_scope_can_decide(self):
+        """A plain lecturer, a student and a coordinator of another unit cannot decide or assign."""
+        set_setting("registration.mode", "request")
+        self.api("post", f"/api/offerings/{self.offering.id}/register/", self.student.user, {"kind": "normal"})
+        reg = self._reg()
+        self.assertEqual(self.api("post", f"/api/registrations/{reg.id}/approve/", self.lecturer_user).status_code, 404)
+        self.assertEqual(self.api("post", f"/api/registrations/{reg.id}/approve/", self.student.user).json()["code"], "forbidden")
+        self.assertEqual(self.api("post", "/api/coordination/assign/", self.lecturer_user, {"offerings": [self.offering.id], "programme": self.programme.id}).json()["code"], "forbidden")

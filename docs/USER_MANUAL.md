@@ -70,6 +70,7 @@ Two demonstration universities have ready-made people: the **NIU example** (key 
 | Student | `student@demo.edu` | Chapter 3 |
 | Lecturer | `lecturer@demo.edu` | Chapter 4 |
 | Registrar | `registrar@demo.edu` | Chapter 5 |
+| Programme Coordinator | create one: give a lecturer the role *Programme Coordinator* | Section 15.3a |
 | Head of department | `hod@demo.edu` | Chapter 5 |
 | Assistant | `assistant@demo.edu` | Chapter 5 (fewer powers) |
 | Finance | `finance@demo.edu` | Chapter 6 |
@@ -529,7 +530,7 @@ The university can change all of these.
 
 ## 15. New features
 
-**Your own home page.** After sign-in, everyone lands on a home page made for their work: students see CGPA, credits, fees owed, work to hand in and clearance; lecturers see their courses and marks; the registry, finance, admissions and administrators each see their own counts and shortcuts. Only shortcuts you have permission for appear.
+**Your own home page.** (Coordinators see requests waiting for them.) After sign-in, everyone lands on a home page made for their work: students see CGPA, credits, fees owed, work to hand in and clearance; lecturers see their courses and marks; the registry, finance, admissions and administrators each see their own counts and shortcuts. Only shortcuts you have permission for appear.
 
 ### 15.1 Paying with a PRN (student)
 
@@ -556,6 +557,27 @@ Lecturers use **Teaching** to add resources, create assignments, and mark submis
 
 ![Learning on a phone](images/manual/m-learn.png)
 ![Teaching](images/manual/d-teaching.png)
+
+### 15.3a Who decides your courses: three ways to register (student, coordinator, administrator)
+
+The administrator chooses one way under **University rules > How students get their courses**:
+
+| Way | What the student does | What the coordinator does |
+| --- | --- | --- |
+| **Students register themselves** (default) | Press **Register** or **Drop** | Nothing |
+| **Students ask; the coordinator decides** | Press **Ask to register** or **Ask to drop** | Accepts or rejects each request, giving a reason when rejecting |
+| **The coordinator assigns the term's courses** (recommended) | Opens **Courses**, sees the assigned courses and presses **Accept** to join, or **Decline** | Chooses a programme and ticks the term's courses; every active student of the programme is offered them |
+
+In the first way the administrator can also switch off **Students may register themselves** and **Students may drop themselves**; the registry can still act for the student.
+
+**The Programme Coordinator.** This is a lecturer who also holds the role *Programme Coordinator* for a department or faculty (**People > add role**). Their menu gains **Course coordination** and their home page shows the requests waiting for them. They can only act on students of programmes in their own unit.
+
+1. Open **Course coordination**.
+2. Under **Assign this term's courses**, choose the programme, tick the courses and press **Offer to students**. Students already registered or already offered a course are skipped, and each student receives a notice.
+3. Under **Requests to register** and **Requests to drop**, press **Accept** or **Reject**. The student is told either way.
+4. Under **Offered, waiting for the student**, see who has not answered yet.
+
+When a student accepts, every normal rule is checked again (seats left, prerequisites, credit limit, timetable clash, fees), so an offer that has become impossible is refused with the reason. A student cannot drop a course that already has marks.
 
 ### 15.4 Graduation documents (student)
 

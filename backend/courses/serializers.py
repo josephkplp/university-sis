@@ -72,6 +72,9 @@ class RegistrationSerializer(serializers.ModelSerializer):
     course_title = serializers.CharField(source="offering.course.title", read_only=True)
     credits = serializers.IntegerField(source="offering.course.credits", read_only=True)
     semester = serializers.IntegerField(source="offering.semester_id", read_only=True)
+    student_name = serializers.CharField(source="student.user.full_name", read_only=True)
+    student_number = serializers.CharField(source="student.student_number", read_only=True)
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
 
     class Meta:
         """Registration fields plus course display values."""
@@ -79,5 +82,6 @@ class RegistrationSerializer(serializers.ModelSerializer):
         model = Registration
         fields = (
             "id", "student", "offering", "status", "kind", "course_code",
-            "course_title", "credits", "semester", "registered_at",
+            "course_title", "credits", "semester", "registered_at", "drop_requested", "note",
+            "student_name", "student_number", "status_label",
         )

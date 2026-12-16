@@ -4,13 +4,13 @@
  */
 import { Box, Button, Card, CardActionArea, CardContent, Chip, List, ListItem, ListItemText, Stack, Typography, Alert } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
-import { useApplicationsQuery, useDocDeskQuery, useInboxQuery, useNoticesQuery, useOfferingsQuery, useStudentsQuery, useTicketQueueQuery } from "../../api/api";
+import { useApplicationsQuery, useCoordinationQueueQuery, useDocDeskQuery, useInboxQuery, useNoticesQuery, useOfferingsQuery, useStudentsQuery, useTicketQueueQuery } from "../../api/api";
 import type { Profile } from "../../api/types";
 import { Empty } from "../../components/Page";
 import { when } from "../../lib/format";
 import { can, canAny } from "../../lib/permissions";
 
-type Kind = "admin" | "registrar" | "finance" | "admissions" | "lecturer" | "staff";
+type Kind = "admin" | "registrar" | "finance" | "admissions" | "coordinator" | "lecturer" | "staff";
 
 /** Pick the dashboard that fits what this person can do, most specific first. */
 export function kindOf(p: Profile): Kind {
@@ -18,6 +18,7 @@ export function kindOf(p: Profile): Kind {
   if (canAny(p, "documents.manage", "clearance.manage", "grading.manage")) return "registrar";
   if (canAny(p, "payments.record", "fees.view")) return "finance";
   if (can(p, "admissions.manage")) return "admissions";
+  if (can(p, "registration.coordinate")) return "coordinator";
   if (canAny(p, "marks.enter", "marks.override")) return "lecturer";
   return "staff";
 }
@@ -27,6 +28,7 @@ const COPY: Record<Kind, { title: string; line: string }> = {
   registrar: { title: "Registry desk", line: "Documents, clearance, grading and student records." },
   finance: { title: "Finance desk", line: "Fees, PRN payments and partner channels." },
   admissions: { title: "Admissions desk", line: "Applications waiting for a decision." },
+  coordinator: { title: "Course coordination", line: "Courses for your students this term, and their requests to register or drop." },
   lecturer: { title: "My teaching", line: "Your courses, coursework to mark and marks to enter." },
   staff: { title: "My work", line: "What is waiting for you." },
 };
@@ -35,16 +37,18 @@ export default function StaffHome({ profile }: { profile: Profile }) {
   const kind = kindOf(profile);
   const { data: notices } = useNoticesQuery();
   const { data: inbox } = useInboxQuery(undefined, { skip: !can(profile, "approvals.act") });
-  const { data: offerings } = useOfferingsQuery(undefined, { skip: kind !== "lecturer" });
+  const { data: offerings } = useOfferingsQuery(undefined, { skip: kind !== "lecturer" && kind !== "coordinator" });
   const { data: desk } = useDocDeskQuery(undefined, { skip: kind !== "registrar" });
   const { data: students } = useStudentsQuery(undefined, { skip: !can(profile, "students.view") || !["admin", "registrar"].includes(kind) });
   const { data: tickets } = useTicketQueueQuery(undefined, { skip: !can(profile, "tickets.handle") });
   const { data: apps } = useApplicationsQuery(undefined, { skip: kind !== "admissions" });
 
+  const { data: queue } = useCoordinationQueueQuery(undefined, { skip: kind !== "coordinator" });
   const waiting = inbox?.length ?? 0;
   const stats: { label: string; value: number | string; to?: string }[] = [];
   if (can(profile, "approvals.act")) stats.push({ label: "Waiting for your approval", value: waiting, to: "/approvals" });
-  if (kind === "lecturer") stats.push({ label: "Courses on offer", value: offerings?.length ?? 0, to: "/teaching" });
+  if (kind === "coordinator") stats.push({ label: "Requests waiting for you", value: queue?.filter((r) => r.status === "requested" || r.drop_requested).length ?? 0, to: "/coordination" });
+  if (kind === "lecturer" || kind === "coordinator") stats.push({ label: "Courses on offer", value: offerings?.length ?? 0, to: "/teaching" });
   if (kind === "registrar") stats.push({ label: "Open document requests", value: (desk ?? []).filter((r) => !["completed", "rejected", "cancelled"].includes(r.status)).length, to: "/desk" });
   if (kind === "admin" || kind === "registrar") stats.push({ label: "Students", value: students?.length ?? 0, to: "/students" });
   if (can(profile, "tickets.handle")) stats.push({ label: "Open student tickets", value: (tickets ?? []).filter((t) => t.status !== "closed").length, to: "/tickets" });
@@ -55,6 +59,7 @@ export default function StaffHome({ profile }: { profile: Profile }) {
     registrar: [{ to: "/desk", label: "Document desk" }, { to: "/students", label: "Students" }, { to: "/grading", label: "Grading" }, { to: "/approvals", label: "Approvals" }, { to: "/tickets", label: "Tickets" }],
     finance: [{ to: "/payments", label: "Fees & payments" }, { to: "/channels", label: "Payment channels" }, { to: "/approvals", label: "Approvals" }],
     admissions: [{ to: "/admissions", label: "Applications" }, { to: "/students", label: "Students" }, { to: "/approvals", label: "Approvals" }],
+    coordinator: [{ to: "/coordination", label: "Assign courses & requests" }, { to: "/marks", label: "Enter marks" }, { to: "/teaching", label: "Teaching & coursework" }, { to: "/profile", label: "My profile" }],
     lecturer: [{ to: "/marks", label: "Enter marks" }, { to: "/teaching", label: "Teaching & coursework" }, { to: "/approvals", label: "Approvals" }, { to: "/profile", label: "My profile" }],
     staff: [{ to: "/approvals", label: "Approvals" }, { to: "/profile", label: "My profile" }],
   };
@@ -116,7 +121,7 @@ function canAccess(p: Profile, to: string) {
     "/structure": ["structure.manage"], "/flows": ["settings.manage"], "/desk": ["documents.manage", "clearance.manage"],
     "/students": ["students.view"], "/grading": ["grading.manage"], "/approvals": ["approvals.act"], "/tickets": ["tickets.handle"],
     "/payments": ["payments.record", "fees.view"], "/channels": ["channels.manage"], "/admissions": ["admissions.manage"],
-    "/marks": ["marks.enter", "marks.override"], "/teaching": ["marks.enter", "marks.override"],
+    "/marks": ["marks.enter", "marks.override"], "/coordination": ["registration.coordinate"], "/teaching": ["marks.enter", "marks.override"],
   };
   return !need[to] || canAny(p, ...need[to]);
 }

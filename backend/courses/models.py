@@ -87,6 +87,10 @@ class Registration(models.Model):
 
         REGISTERED = "registered", "Registered"
         DROPPED = "dropped", "Dropped"
+        REQUESTED = "requested", "Waiting for the coordinator"
+        ASSIGNED = "assigned", "Offered by the coordinator"
+        DECLINED = "declined", "Declined by the student"
+        REJECTED = "rejected", "Rejected by the coordinator"
 
     student = models.ForeignKey("academics.Student", on_delete=models.CASCADE, related_name="registrations")
     offering = models.ForeignKey(Offering, on_delete=models.PROTECT, related_name="registrations")
@@ -94,6 +98,8 @@ class Registration(models.Model):
     kind = models.CharField(max_length=20, default="normal")  # validated against setting registration.kinds
     registered_at = models.DateTimeField(auto_now_add=True)
     dropped_at = models.DateTimeField(null=True, blank=True)
+    drop_requested = models.BooleanField(default=False)  # student asked to drop; the coordinator decides
+    note = models.CharField(max_length=300, blank=True)  # coordinator's reason when rejecting
 
     class Meta:
         """One row per student per offering."""

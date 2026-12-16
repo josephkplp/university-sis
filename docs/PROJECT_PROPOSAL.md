@@ -370,6 +370,11 @@ flowchart LR
 | US20 | Graduate | to follow my request and receive the document where I live | Timeline, courier tracking reference and delivery options |
 | US21 | Employer or school | to check a document is genuine | A public code check returns name, programme and validity, and says if withdrawn |
 | US22 | Student | to get an answer within a known time | Ticket deadline shown; overdue tickets flagged for the office |
+| US23 | Continuing student | to get my results to date as a document an employer can verify | Issued at once with a code and QR; the public check shows results to date |
+| US24 | Programme Coordinator | to assign each student's courses for the term | Students accept to join; each acceptance rechecks seats, prerequisites, credits, clashes and fees |
+| US25 | Programme Coordinator | to accept or reject requests to register or drop | The student is told, with a reason when rejected |
+| US26 | Administrator | to choose how students get courses and whether they may register or drop themselves | Self, request or assigned; buttons hidden and the server refuses |
+| US27 | Any user | a home page made for my own work | Different figures and shortcuts for student, lecturer, coordinator, registry, finance, admissions and administrator |
 
 ## 4.3 Architecture
 
@@ -527,6 +532,9 @@ Each functional requirement is linked to its tests in [`RESEARCH.md`](RESEARCH.m
 | S12 | Graduate has paid but the library has not cleared them | Certificate request refused with the item named; once cleared the request proceeds |
 | S13 | Courier delivery of a letter | Request needs an address; dispatch needs a tracking reference; student sees both |
 | S14 | A ticket goes unanswered past the deadline | Flagged overdue in the office queue |
+| S15 | A continuing student needs proof of results for an employer | Statement issued at once; the public check shows it is genuine and marked results to date |
+| S16 | The coordinator assigns the term's courses | Students accept to join; a course that became full is refused on acceptance |
+| S17 | A student asks to drop and the coordinator rejects | The course stays and the student sees the reason |
 
 ## 5.4 Usability evaluation
 

@@ -10,7 +10,7 @@ import type {
   SiteInfo, AssignmentRow, Channel, ClearanceInfo, DegreeClass, DocRequest, Flow,
   GradeBand, IssuedDoc, Invoice, LogRow, MyStudent, Notice, Offering, OrgLevel, OrgUnit, Paged, Payment,
   PermissionInfo, Profile, Programme, Reference, RegistrationRow, Resource, ResultRow, Role, Rule, Semester,
-  SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock, ApplicationRow, UniversityAdmin, Enquiry, StaffRow,
+  CoordinationOptions, SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock, ApplicationRow, UniversityAdmin, Enquiry, StaffRow,
 } from "./types";
 
 export const API_URL: string = config.apiUrl;
@@ -239,8 +239,19 @@ export const api = createApi({
       query: ({ offering, kind }) => post(`/offerings/${offering}/register/`, { kind }), invalidatesTags: ["Courses", "Fees"],
     }),
     myRegistrations: b.query<RegistrationRow[], void>({ query: () => "/me/registrations/", providesTags: ["Courses"] }),
-    dropRegistration: b.mutation<void, number>({
-      query: (id) => post(`/registrations/${id}/drop/`), invalidatesTags: ["Courses"],
+    dropRegistration: b.mutation<RegistrationRow, { id: number; reason?: string }>({
+      query: ({ id, reason }) => post(`/registrations/${id}/drop/`, { reason: reason ?? "" }), invalidatesTags: ["Courses"],
+    }),
+    answerAssignment: b.mutation<RegistrationRow, { id: number; accept: boolean }>({
+      query: ({ id, accept }) => post(`/registrations/${id}/${accept ? "accept" : "decline"}/`), invalidatesTags: ["Courses", "Fees"],
+    }),
+    coordinationQueue: b.query<RegistrationRow[], void>({ query: () => "/registrations/pending/", providesTags: ["Courses"] }),
+    coordinationOptions: b.query<CoordinationOptions, void>({ query: () => "/coordination/options/", providesTags: ["Courses"] }),
+    assignCourses: b.mutation<{ assigned: number; skipped: number }, { offerings: number[]; programme: number; kind?: string }>({
+      query: (body) => post("/coordination/assign/", body), invalidatesTags: ["Courses"],
+    }),
+    decideRegistration: b.mutation<RegistrationRow, { id: number; action: "approve" | "reject" | "approve-drop" | "reject-drop"; note?: string }>({
+      query: ({ id, action, note }) => post(`/registrations/${id}/${action}/`, { note: note ?? "" }), invalidatesTags: ["Courses"],
     }),
     offeringRegistrations: b.query<RegistrationRow[], number>({
       query: (offering) => `/registrations/?offering=${offering}`,
@@ -394,6 +405,7 @@ export const {
   useChannelsQuery, useAddChannelMutation, useRevokeChannelMutation,
   useMyWorkQuery, useSubmitWorkMutation, useResourcesQuery, useAddResourceMutation, useDeleteResourceMutation,
   useAssignmentsOfQuery, useAddAssignment2Mutation, useSubmissionsOfQuery, useMarkSubmissionMutation,
+  useAnswerAssignmentMutation, useCoordinationQueueQuery, useCoordinationOptionsQuery, useAssignCoursesMutation, useDecideRegistrationMutation,
   useMyClearanceQuery, useMyDocRequestsQuery, useRequestDocMutation, useCreateResultsStatementMutation, useMyDocumentsQuery, useDocDeskQuery,
   useAdvanceDocMutation, useClearanceOfQuery, useSetClearanceMutation,
   useMyTicketsQuery, useOpenTicketMutation, useStudentReplyMutation, useTicketQueueQuery, useStaffReplyMutation,

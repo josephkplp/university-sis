@@ -25,6 +25,7 @@ PERMISSIONS = {
     "clearance.manage": "Clear students on graduation clearance items (limited to the item's office role)",
     "documents.manage": "Process transcript, certificate and letter requests and issue verifiable documents",
     "tickets.handle": "Answer and close student help-desk tickets",
+    "registration.coordinate": "Coordinate course registration: assign each student's courses, accept or reject registration and drop requests (within scope)",
     "channels.manage": "Create and revoke bank / mobile-money payment channels",
 }
 
@@ -54,6 +55,11 @@ DEFAULT_ROLES = {
     ),
     "assistant": ("Assistant", ["staff.view", "students.view", "results.view"], False),
     "lecturer": ("Lecturer", ["marks.enter", "students.view"], False),
+    "coordinator": (
+        "Programme Coordinator",
+        ["marks.enter", "students.view", "registration.coordinate"],
+        False,
+    ),
     "finance": (
         "Finance Officer",
         ["fees.view", "fees.manage", "payments.record", "students.view", "clearance.manage", "channels.manage"],

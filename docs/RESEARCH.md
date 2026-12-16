@@ -160,6 +160,9 @@ Requirements come from the sources above, from the typical lifecycle of a studen
 | F19 | Students see resources and assignments only for registered courses; lecturers mark work | `test_learning_documents_support` |
 | F20 | Graduation clearance: configurable items, automatic fees item, certificate refused until cleared, with the missing items named | `test_learning_documents_support` |
 | F21 | Document requests with delivery options, status timeline and courier tracking; issue through the approval chain | `test_learning_documents_support` |
+| F26 | A Programme Coordinator (a lecturer holding the permission `registration.coordinate` within a unit) assigns the term's courses to a programme's students, who accept to join; or accepts or rejects requests to register or drop. Chosen per university: `self`, `request` or `assigned` | `test_workflows` (`CoordinationTests`) |
+| F25 | The university can stop students registering or dropping themselves; the server refuses and the interface hides the button | `test_workflows` |
+| F24 | Every kind of user lands on a home page made for their work (student, lecturer, coordinator, registry, finance, admissions, administrator) | Checked on screen |
 | F23 | Continuing students can generate an instantly issued, publicly verifiable statement of approved results to date (no approval; employers need proof before graduation); the university can switch it off | `test_learning_documents_support` |
 | F22 | Issued documents carry a code and QR and can be verified publicly; revoked documents are shown as withdrawn; help-desk tickets have a reply deadline and overdue flag | `test_learning_documents_support` |
 
