@@ -81,6 +81,35 @@ Settings `academics.term_system` (semester or trimester), `grading.retake_policy
 | `/approval-requests/` (`inbox/`, `POST .../approve/`, `.../reject/`, `.../cancel/`) | Deciding requests. |
 | `/automation-rules/`, `/automation-logs/`, `GET /automation-catalogue/` | Automation. |
 
+## What this address is, and the setup wizard
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/site/` | Anyone. `scope` is `university` (with its name, Google sign-in and, for examples, sample accounts), `platform` or `install`; also `mode` and `version`. |
+| GET | `/setup/` | The wizard: every step with questions, answers, notes, whether it applies. Needs `settings.manage` university-wide. |
+| POST | `/setup/steps/<key>/` | `{"answers": {...}}`: check, apply and mark the step done. |
+| POST | `/setup/finish/`, `/setup/reopen/` | Finish (all applicable steps done) or go through it again. |
+| GET | `/setup/dns/` | Whether each of the university's real addresses points at this installation. |
+
+`GET /me/` also returns `setup_complete`.
+
+## Platform (on the platform's own address only)
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/install/` | On-premise first run: setup code, university, first administrator. Works once. |
+| POST | `/auth/login/` | Platform operators (staff of the public schema) only. |
+| GET | `/me/` | The signed-in operator. |
+| GET | `/platform/overview/` | Counts, mode, version, database state, DNS target. |
+| GET, POST | `/platform/universities/` | List; onboard (returns a one-time admin password and the DNS record). |
+| GET, PATCH | `/platform/universities/<id>/` | Detail; change name, Google domain, or `is_active` (pause/resume). |
+| POST | `/platform/universities/<id>/domains/` | Add an address (`domain`, `make_primary`). |
+| GET | `/platform/domains/<id>/check/` | DNS check: `ok`, `missing`, `elsewhere` or `unknown`. |
+| DELETE | `/platform/domains/<id>/` | Remove an address (never the last one). |
+
+Outside `/api/`: `GET /health/` (any address) and `GET /internal/tls-allowed/?domain=` (asked by Caddy before
+issuing a certificate on demand).
+
 ## Permission codes
 
 | Code | Meaning |

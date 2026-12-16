@@ -1,5 +1,10 @@
 # Deployment on free hosting
 
+This page describes the **free online demo**: one shared API address, the university chosen by its key.
+To run the system for real, use the Docker bundles instead: [`HOSTED.md`](HOSTED.md) (many universities,
+run by the University SIS team) or [`ON_PREMISE.md`](ON_PREMISE.md) (one university, on its own server).
+[`DEPLOYMENT_OPTIONS.md`](DEPLOYMENT_OPTIONS.md) explains the choice.
+
 The system is split in three free pieces:
 
 | Piece | Service | Why |
@@ -59,6 +64,9 @@ Create an OAuth **Web** client in Google Cloud Console, add your Pages address a
 | `ALLOW_TENANT_HEADER` | `1` to choose the university with the `X-University` header (single-address hosting). |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated web-app origins. |
 | `SEED_DEMO` | `1` creates the demo university on first start. |
+| `SEED_EXAMPLES` | More example universities, e.g. `niu:niu` (the NIU example, key `niu`). |
+| `DEPLOYMENT_MODE` | `hosted` here. See [`DEPLOYMENT_OPTIONS.md`](DEPLOYMENT_OPTIONS.md). |
+| `PLATFORM_ADMIN_EMAIL`, `PLATFORM_ADMIN_PASSWORD` | Optional Platform Console operator; open the console with the university key `platform`. |
 | `GOOGLE_OAUTH_CLIENT_ID` | Optional Google client ID. |
 | `PAYMENTS_SANDBOX` | `1` only for demonstrations: enables the "simulate the bank payment" endpoint. **Leave unset in production.** The frontend equivalent is `VITE_PAYMENTS_SANDBOX=1`. |
 

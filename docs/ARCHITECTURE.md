@@ -22,9 +22,18 @@ courses, results, fees, approvals, automation) lives in the university's own sch
 | **Schema per tenant** | Strong isolation, moderate cost, one database | **Yes** |
 | Shared tables with a tenant column | Cheapest, isolation relies on every query being filtered | No |
 
-**How a request finds its university.** In production each university has its own domain
-(`mak.example.com`). On free hosting there is one API address, so the browser sends the university
-key in an `X-University` header (`config/middleware.py`, enabled by `ALLOW_TENANT_HEADER=1`).
+**How a request finds its university** (`config/middleware.py`), in this order:
+
+1. the `X-University` header, only when `ALLOW_TENANT_HEADER=1` (free demo hosting and local development,
+   where one API address serves everyone; the key `platform` selects the Platform Console);
+2. the web address: each university has its own domain (`sis.niu.ac.ug`), the platform its own
+   (`PLATFORM_DOMAINS`);
+3. on-premise only (`DEPLOYMENT_MODE=onprem`): any other address opens the installation's single
+   university, or the install screen while none exists.
+
+An address that matches nothing gets a JSON `404` (`unknown_address`); a paused university gets a `403`
+(`university_suspended`). `/health/` and `/internal/` are always answered by the platform, because container
+health checks and the web server's certificate question arrive by IP or service name.
 
 **Why that is safe.** JSON Web Tokens carry a `tenant` claim and are only accepted by the university
 that issued them (`accounts/authentication.py`). A valid token from one university is rejected at another,
@@ -34,7 +43,7 @@ even if user ids coincide. This is covered by `tests/test_isolation.py`.
 
 | App | Responsibility |
 | --- | --- |
-| `universities` | Tenants and domains, provisioning a new university, `seed_demo`. |
+| `universities` | Tenants and domains, provisioning, the Platform Console API, the on-premise install, example universities (`seed_demo`). |
 | `accounts` | Users, password and Google sign-in, tenant-bound tokens. |
 | `core` | Per-university settings registry, in-app notifications, domain errors. |
 | `access` | Roles, role assignments, scope, delegation, permission checks. |
@@ -47,6 +56,7 @@ even if user ids coincide. This is covered by `tests/test_isolation.py`.
 | `learning` | Course resources, assignments, student submissions and marking. |
 | `credentials` | Graduation clearance, document requests and delivery tracking, issued documents with verification codes. |
 | `support` | Help-desk tickets with reply deadlines. |
+| `onboarding` | The first-run setup wizard: a registry of steps, each answer configuring the system through the other apps' services. |
 
 `results` also owns degree classes and the CGPA rules; `fees` also owns PRN payment references and partner payment channels.
 
@@ -133,6 +143,39 @@ Not yet done: formal penetration test, audit trail of every read, rate limits be
   Partners authenticate with `Authorization: Channel <key>` (only the SHA-256 hash is stored). `record_payment_by_prn` requires the exact amount and is idempotent on the partner's reference, inside one transaction with the invoice row locked.
 * **Documents.** Issuing a document (through the `documents.issue` approval chain) freezes a snapshot of the data and a 12-character code. `GET /api/verify/<code>/` is public, throttled and returns only minimal fields. Certificates are refused until credits, CGPA and clearance items are met.
 * **Help desk.** A ticket stores its due time from `support.response_hours`; "overdue" is computed, not stored.
+
+## 8b. Two deployment modes, the Platform Console and the setup wizard
+
+The same two images run in both modes; only configuration differs (`DEPLOYMENT_MODE`).
+
+| | Hosted | On-premise |
+| --- | --- | --- |
+| Tenants | Many | One |
+| Routing | By domain; unknown addresses refused | By domain, then any address falls back to the one university |
+| Creating a university | Platform Console (`POST /api/platform/universities/`) by an operator | Install screen (`POST /api/install/`) with a one-time setup code |
+| Certificates | Caddy *on-demand TLS*, asking `/internal/tls-allowed/` first | Caddy for one name: Let's Encrypt, own files, or internal CA |
+
+**Platform operators** are staff users of the `public` schema. Their tokens carry `tenant: "public"`, so,
+like any token, they are refused at every university; university tokens are likewise refused by the console.
+
+**The setup code** (on-premise) is generated at start-up while no university exists, printed only to the
+server log, stored as a password hash, and destroyed after a successful install. Whoever reaches the
+address first therefore cannot take over the installation without access to the server.
+
+**The setup wizard** (`onboarding/steps.py`) is a registry, in the style of the settings, approval and
+automation registries. Each step declares its questions (with `show_if` conditions on earlier answers),
+`applies()` (whether it runs, or why it is skipped), `defaults()` read from the current configuration,
+`notes()` and `apply()`. `apply()` calls the ordinary services (`set_setting`, `create_unit`,
+`replace_grade_scale`, approval flows), so the wizard adds no rule that the set-up screens could not set.
+Answers are stored as `"step.question"`, which lets later steps depend on earlier ones: the structure
+answer, for example, decides whether the Head of Department or the Dean approves results first. The
+frontend draws whatever steps the API describes. The NIU example (`universities/examples.py`) is configured
+by calling the same steps with NIU's answers.
+
+**Delivery.** `backend/Dockerfile` (gunicorn; static files collected at build time) and
+`frontend/Dockerfile` (nginx; `config.js` written from environment variables at start-up) are independent:
+either can be deployed alone. `deploy/hosted` and `deploy/onprem` add PostgreSQL, Caddy and (on-premise) a
+backup container; the root `compose.yml` is for development.
 
 ## 9. Frontend
 

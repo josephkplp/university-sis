@@ -37,7 +37,7 @@ A university's student information system (SIS) holds the records on which stude
 This project designed, built and tested a **multi-tenant web SIS in which each university configures its own hierarchy, roles, grading scale, calendar (semester or trimester), approval chains and automation rules**, while the system enforces isolation between universities, least privilege and separation of duty.
 Later iterations added a registrar-owned grading and CGPA policy, student-generated Payment Reference Numbers (PRNs) with a partner payment interface, course resources and assignments, and a graduation module (clearance checklist, tracked document requests with courier delivery, a help desk with reply deadlines, and publicly verifiable documents) motivated by themes in an anonymised student community conversation.
 
-The work followed design science research and an iterative, incremental development process. The artefact is a Django and PostgreSQL back end (schema per university) and a mobile-first React front end, about 6,800 lines of application code and 3,200 lines of front-end code, covered by **84 automated tests** (including tenant isolation) that pass together with lint, type and migration checks.
+The work followed design science research and an iterative, incremental development process. The artefact is a Django and PostgreSQL back end (schema per university) and a mobile-first React front end, about 8,400 lines of application code and 4,300 lines of front-end code, covered by **115 automated tests** (including tenant isolation, both deployment modes and the setup wizard) that pass together with lint, type and migration checks.
 A live end-to-end run of the full student life cycle (invoice, PRN payment, enrolment, assignment, marks, approval, transcript, verification, certificate clearance, courier delivery, help ticket) completed without error.
 
 The findings are limited. The usability study and performance measurements planned in the method are reported as **not yet done** and are given as templates; no live bank or mobile-money provider was connected; and no legal or security audit was carried out. The contribution is a working, documented, open-source artefact and a design in which most differences between universities become data.
@@ -89,7 +89,11 @@ It also reports regional links, for example a partnership with a Nigerian board 
 A university with graduates in many countries has particular needs: payments from abroad, delivery of documents across borders, and proof of authenticity for employers and other universities. Those needs shaped the PRN, courier-delivery and verification features.
 
 **What this report does and does not say about NIU.** It uses only public information about NIU, as context and as the intended kind of adopter. It does not claim that NIU uses or has agreed to use this system, and it makes no statement about NIU's internal processes or performance.
-The WhatsApp group-chat evidence is described separately and anonymously (section 3.2); it is not attributed to any named institution here. If the supervisor and NIU agree, NIU staff and consenting graduates could be interviewed, and the case could then be reported with their permission.
+The WhatsApp group-chat evidence is described separately and anonymously (section 3.2); it is not attributed to any named institution here.
+
+**NIU as the worked example.** The demonstration includes an example university configured from NIU's public website: the five faculties named on its home page, some of the programmes on its study page, three terms a year (January, May and September, from its fee page), and a web address under the domain NIU already uses (`sis.niu.ac.ug`, next to its existing `apply.niu.ac.ug`). Its people, codes, fees and grading scale are invented for the demonstration and labelled as such (section 5.2). The two public pages disagree on the number of faculties (five on the home page, four on the study page); the example follows the home page.
+
+If the supervisor and NIU agree, NIU staff and consenting graduates could be interviewed, and the case could then be reported with their permission.
 
 ## 1.2 Problem statement
 
@@ -128,7 +132,7 @@ The WhatsApp group-chat evidence is described separately and anonymously (sectio
 
 ## 1.5 Scope and limitations
 
-**In scope:** configurable hierarchy; roles, scope, assistants and delegation; settings and grading; admissions; courses, registration and timetable; marks, approval and transcripts; fees, PRNs, partner channels and manual payments; resources and assignments; clearance, document requests, verification and a help desk; Google Workspace sign-in; a mobile-first web interface; automated tests; documentation.
+**In scope:** hosted and on-premise deployment with a Platform Console, an install screen and a setup wizard; configurable hierarchy; roles, scope, assistants and delegation; settings and grading; admissions; courses, registration and timetable; marks, approval and transcripts; fees, PRNs, partner channels and manual payments; resources and assignments; clearance, document requests, verification and a help desk; Google Workspace sign-in; a mobile-first web interface; automated tests; documentation.
 
 **Out of scope:** creation of Google accounts and directory synchronisation; live contracts with banks or mobile-money providers; native mobile app; file uploads; timetable optimisation; digitally signed QR codes; integration with national regulators.
 
@@ -305,7 +309,17 @@ flowchart TB
 
 Each university is a PostgreSQL schema. The API finds the university from the domain or, on single-address free hosting, from the `X-University` header. Tokens carry a tenant claim and are rejected by any other university.
 
-Django apps: `universities`, `accounts`, `core`, `access`, `academics`, `courses`, `results`, `fees`, `approvals`, `automation`, `learning`, `credentials`, `support`. Each has models, services (rules), serializers, views and urls. Views stay thin; services raise `DomainError` with a code which the API turns into a clear response.
+**Two deployment modes.** The same two container images run either **hosted** (the University SIS team runs one installation for many universities, each at its own domain) or **on-premise** (one university on its own server). A university chooses at the start. Hosted universities are created by the platform team in a **Platform Console**; an on-premise installation shows a one-time **install screen** protected by a code printed in the server log. In both cases the university's administrator then answers a **setup wizard** whose answers configure the system and decide later questions.
+
+```mermaid
+flowchart LR
+    U[sis.niu.ac.ug] --> C[Caddy: HTTPS]
+    C -->|/api| A[sis-api: Django]
+    C -->|other paths| W[sis-web: React on nginx]
+    A --> D[(PostgreSQL: one schema per university)]
+```
+
+Django apps: `universities`, `accounts`, `core`, `access`, `academics`, `courses`, `results`, `fees`, `approvals`, `automation`, `learning`, `credentials`, `support`, `onboarding`. Each has models, services (rules), serializers, views and urls. Views stay thin; services raise `DomainError` with a code which the API turns into a clear response.
 
 ## 4.4 Data design
 
@@ -416,9 +430,10 @@ Mobile first (bottom navigation on phones, side menu on larger screens), navigat
 
 | Part | Size (approx.) |
 | --- | --- |
-| Back-end application code (13 apps, excluding migrations and tests) | 6,800 lines |
-| Back-end tests | 1,155 lines, 84 tests |
-| Front-end code (TypeScript) | 3,200 lines |
+| Back-end application code (14 apps, excluding migrations and tests) | 8,400 lines |
+| Back-end tests | 1,590 lines, 115 tests |
+| Front-end code (TypeScript) | 4,300 lines |
+| Containers and deployment | 2 Dockerfiles, 3 compose files, 1 Caddyfile, backup and restore scripts |
 | Documentation | proposal, research, architecture, API, deployment, manual, working paper, this report |
 
 ## 5.2 Selected implementation details
@@ -441,6 +456,14 @@ Mobile first (bottom navigation on phones, side menu on larger screens), navigat
 
 **Help desk.** The due time is set from `support.response_hours`; "overdue" is computed.
 
+**Deployment modes and routing.** `config/middleware.py` chooses the tenant by header (shared demo address only), then by domain, then, on-premise only, falls back to the installation's single university or to the install screen. Unknown addresses get a JSON 404 rather than another university's data; a paused university answers 403. `DEPLOYMENT_MODE` is the only difference between the modes.
+
+**Setup wizard.** `onboarding/steps.py` is a registry like the settings and approval registries. Each step declares questions (optionally shown only when an earlier answer matches), whether it applies, defaults read from the current configuration, and an `apply` function that calls the ordinary services. Answers are stored as `"step.question"`, so later steps read earlier ones: choosing "faculties only" in the structure step makes the Dean, not a Head of Department, the first approver in the approvals step; choosing Google sign-in asks for the Workspace domain; a university that already has a structure skips that step with the reason shown. The NIU example is created by calling the same steps with NIU's answers (`universities/examples.py`), so the demonstration exercises the real path.
+
+**Platform Console and install.** Operators are staff accounts of the public schema; their tokens are bound to it like any other tenant's. Onboarding creates the schema, seeds defaults, creates the first administrator with a one-time password (the web app forces a change at first sign-in) and returns the DNS record to add. The on-premise setup code is stored only as a hash and destroyed after use. Caddy issues certificates on demand only for domains the API confirms (`/internal/tls-allowed/`).
+
+**Containers.** `backend/Dockerfile` and `frontend/Dockerfile` build independent images; the web image writes `config.js` from environment variables at start-up, so one build serves every university and mode. `deploy/hosted` and `deploy/onprem` add PostgreSQL, Caddy and, on-premise, a nightly backup container with a restore script.
+
 **Docstrings and documentation.** Lint enforces docstrings on application code; every document in the repository is linked from the README.
 
 ## 5.3 Screens
@@ -457,6 +480,9 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 | Reverse-name clash between payment and PRN | Explicit `related_name` |
 | Login throttle broke scripted runs | Server restarted between runs in the end-to-end script |
 | No GitHub Actions credits | Checks run locally before every push (`backend/scripts/check.sh`) |
+| Tests that created a university could not drop its schema inside the test transaction ("pending trigger events") | Rely on the transaction rollback to remove the schema; reset the connection to the public schema between tests |
+| After finishing the wizard the app returned to the wizard, because the cached profile still said "not complete" | Update the cached profile before navigating |
+| One-time passwords were stored with "must change" but the web app never asked | A change-password screen now appears before anything else |
 
 ---
 
@@ -468,21 +494,22 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 | --- | --- | --- |
 | Service and API tests | Registration, fees, marks, approvals, automation, scope, grading, PRNs, learning, documents, support | Django test runner |
 | Isolation tests | Two real tenant schemas side by side | django-tenants test tools |
+| Deployment and wizard tests | Routing by address and mode, install code, Platform Console, every wizard step and its conditions, the NIU example | Django test runner |
 | Front-end tests | Validation schemas and helpers | Vitest |
 | Static checks | Lint, type check, migration check | ruff, tsc, Django |
 | End-to-end run | Whole student life cycle against a live server | Script |
 
 ## 6.2 Results of automated checks
 
-| Check | Result (15 December 2026) |
+| Check | Result (16 December 2026) |
 | --- | --- |
-| Back-end tests | 84 run, 84 passed (about 138 s) |
+| Back-end tests | 115 run, 115 passed |
 | Lint (ruff, docstring rules) | No findings |
 | Django system check and `makemigrations --check` | Clean |
 | Front-end type check | No errors |
-| Front-end tests | 4 passed |
+| Front-end tests | 10 passed |
 | Front-end production build | Succeeded |
-| Number of test classes | 19 |
+| Number of test classes | 25 |
 
 ## 6.3 Requirements and scenario results
 
@@ -514,6 +541,12 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 | S12 Certificate blocked by one clearance item | Passed: message named "Department, Library" until cleared |
 | S13 Courier delivery | Passed: tracking reference shown to the student |
 | S14 Overdue ticket | Passed |
+
+## 6.4a Deployment end-to-end runs
+
+**Hosted bundle** (`deploy/hosted`, local, 16 December 2026). `docker compose up` created the platform, an operator and both example universities. A script then checked 31 behaviours over HTTP through Caddy, and all passed: the console signs in an operator and lists universities; onboarding *Example Institute of Technology* returns a one-time password; its administrator must change it; the seven wizard steps apply (Google domain recorded, *Faculties with departments*, semesters, 4-point scale, 60 % clearance, strict approvals giving Head of Department, then Dean, then Registrar); finishing marks setup complete in the profile and in the console; pausing makes the address answer "paused" and resuming restores it; university tokens are refused by the console and console endpoints do not exist at university addresses; the NIU example runs on trimesters with 50 % clearance; an unknown address gets a 404. The same flow was clicked through in Chrome with no page errors.
+
+**On-premise bundle** (`deploy/onprem`). The server printed a setup code; the install screen refused a wrong code, accepted the right one and created the university; the wizard then asked for the address and showed the DNS A record. A backup was taken and restored with `restore.sh`, after which the administrator could still sign in at an arbitrary address of the server.
 
 ## 6.4 Live end-to-end run
 
@@ -579,7 +612,7 @@ The project produced a working, tested and documented multi-tenant SIS in which 
 
 ## 8.3 Future work
 
-Live payment partners; digitally signed QR codes and open credential formats; cohort status board and announcements; escalation of overdue tickets; email and SMS notices; file uploads; Google directory synchronisation; audit exports and reports; an offline-first mobile app.
+Invitation emails for onboarded administrators; a one-step move of a university between hosted and on-premise (today a manual schema export and restore); published, versioned container images; live payment partners; digitally signed QR codes and open credential formats; cohort status board and announcements; escalation of overdue tickets; email and SMS notices; file uploads; Google directory synchronisation; audit exports and reports; an offline-first mobile app.
 
 ---
 
@@ -639,15 +672,20 @@ Interview guide, SUS items, consent template and task list are in the proposal (
 | `backend/` | Django applications, tests, `scripts/check.sh` |
 | `frontend/` | React application |
 | `docs/` | Proposal, research, architecture, API, deployment, manual, working paper, this report |
-| `render.yaml` | Hosting blueprint |
+| `deploy/hosted`, `deploy/onprem` | Docker Compose bundles for the two deployment modes, shared Caddyfile, backup and restore scripts |
+| `compose.yml` | Development environment (database, API with reload, Vite) |
+| `render.yaml` | Free demo hosting blueprint |
 
 ## Appendix D: Sources for the case context
 
-Nexus International University. (n.d.). *Accreditation*. https://niu.ac.ug/?p=3981 · *About NIU*. https://niu.ac.ug/about-niu/ · Wikipedia. *Nexus International University*. https://en.wikipedia.org/wiki/Nexus_International_University. These are the university's own claims and a general encyclopedia; replace Wikipedia with a primary source (for example the NCHE register) before submission.
+Nexus International University. (n.d.). *Accreditation*. https://niu.ac.ug/?p=3981 · *About NIU*. https://niu.ac.ug/about-niu/ · *Home page* (five faculties, intakes). https://niu.ac.ug/ · *Study at NIU* (schools and programmes). https://niu.ac.ug/study/ · *Fee structure* (three terms a year). https://niu.ac.ug/fee-structure/ (all accessed 16 December 2026) · Wikipedia. *Nexus International University*. https://en.wikipedia.org/wiki/Nexus_International_University. These are the university's own claims and a general encyclopedia; replace Wikipedia with a primary source (for example the NCHE register) before submission.
 
 ## Appendix D2: Where to run it
 
-README section "Run it on your computer"; demonstration login details are in the manual.
+* **Hosted** (many universities, run by the platform team): `docs/HOSTED.md`, bundle `deploy/hosted`.
+* **On-premise** (one university, its own server): `docs/ON_PREMISE.md`, bundle `deploy/onprem`.
+* How to choose, and how the setup wizard steers the configuration: `docs/DEPLOYMENT_OPTIONS.md`.
+* Development and the free online demo: README section "Run it on your computer" and `docs/DEPLOYMENT.md`. Demonstration login details are on each example university's sign-in screen and in the manual.
 
 ## Appendix E: Course alignment (BIT 3204)
 

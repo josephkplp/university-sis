@@ -50,18 +50,20 @@ Go straight to your chapter; you do not need to read the others.
 
 <img src="images/manual/m-login.png" width="260" alt="Sign-in screen on a phone">
 
-1. Open the web address your university gave you.
-2. Check the **University key**. It is filled in for you; change it only if your university told you a different one.
+1. Open the web address your university gave you (for example `sis.niu.ac.ug`). The sign-in screen shows your university's name.
+2. On the free online demonstration only, you also see a **University key**. It is filled in for you; change it only if you were told a different one.
 3. Type your **email** and **password**.
 4. Press **Sign in**.
 
 If your university has switched on Google, you will also see **Sign in with Google**. Use the account that ends with your university's address.
 
+If you were given a **one-time password**, you are asked to choose your own before anything else.
+
 > **The first time the server is used after a quiet period it can take up to a minute to answer.** This is normal on free hosting. Wait, then try again once.
 
 ### 1.3 Trying the demonstration
 
-The demonstration university has ready-made people. The university key is `demo` and the password for all of them is `Demo@12345`.
+Two demonstration universities have ready-made people: the **NIU example** (key `niu`, or the address `niu.localhost` on a local installation) and the **Demo University** (key `demo`). The password for all of them is `Demo@12345`, and the NIU example lists its accounts on its sign-in screen (`student@niu.test`, `lecturer@niu.test`, `dean.computing@niu.test`, `registrar@niu.test`, `finance@niu.test`, `admin@niu.test`). The Demo University's accounts are:
 
 | Person | Email | Use it to learn |
 | --- | --- | --- |
@@ -249,7 +251,25 @@ When a payment brings the student up to your university's clearance percentage, 
 
 The administrator configures the university. **Nothing here is decided by the system:** you decide, and the system enforces.
 
+### 7.0 The setup wizard (first sign-in)
+
+The first time an administrator of a new university signs in, the **setup wizard** opens. It asks a few
+questions, one step at a time, and configures the system with each answer:
+
+1. **Where people will find you**: how the system is run (hosted or on your own server) and your web address, with the DNS record your ICT team adds and a **Check the address now** button.
+2. **How people sign in**: email and password, Google Workspace, or both. Choosing Google asks for your Workspace domain (e.g. `niu.ac.ug`).
+3. **Your structure**: for example *Faculties only* plus the names of your faculties. Skipped, with the reason, if your structure already exists.
+4. **Your teaching year**: semesters or trimesters, and (optionally) the first day of the current term.
+5. **Marks and grades**: the coursework/exam split and the grading scale.
+6. **Fees and registration**: whether students must pay before registering, and what percentage.
+7. **Who approves what**: light, standard or strict. The chain follows your structure: with departments the Head of Department approves first, with faculties only the Dean.
+
+**Do this later** leaves the wizard; a reminder stays on the Home screen and the menu shows **Setup wizard (to finish)**.
+Everything can be changed afterwards on the screens below, and **Go through it again** reopens the wizard.
+
 ### 7.1 Suggested set-up order
+
+After the wizard (or instead of it):
 
 1. **Structure**: levels, then units.
 2. **Programmes** (and semesters, courses and fees; see Appendix A for the parts not yet in a screen).

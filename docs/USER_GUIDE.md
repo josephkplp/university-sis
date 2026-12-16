@@ -34,6 +34,7 @@ unique receipt or transaction reference so it cannot be entered twice.
 
 | Screen | Purpose |
 | --- | --- |
+| **Setup wizard** | Opens at the first sign-in of a new university: sign-in method, structure, terms, grading, fees, approvals. |
 | **Structure** | Name your levels, build your tree, add programmes. |
 | **Roles & people** | Create roles from permissions; place people in a role at a unit. |
 | **University rules** | Marks limits, fee clearance, registration kinds, student-number format. |

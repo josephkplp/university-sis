@@ -25,13 +25,14 @@
 2. [What it does](#what-it-does)
 3. [How it is different](#how-it-is-different)
 4. [Screens](#screens)
-5. [Architecture at a glance](#architecture-at-a-glance)
-6. [Try it](#try-it)
-7. [Run it on your computer](#run-it-on-your-computer)
-8. [Quality: tests and checks](#quality-tests-and-checks)
-9. [Documentation](#documentation)
-10. [Honest limits](#honest-limits)
-11. [Licence](#licence)
+5. [Two ways to run it: hosted or on-premise](#two-ways-to-run-it-hosted-or-on-premise)
+6. [Architecture at a glance](#architecture-at-a-glance)
+7. [Try it](#try-it)
+8. [Run it on your computer](#run-it-on-your-computer)
+9. [Quality: tests and checks](#quality-tests-and-checks)
+10. [Documentation](#documentation)
+11. [Honest limits](#honest-limits)
+12. [Licence](#licence)
 
 ## Why this project exists
 
@@ -59,6 +60,9 @@ and [`docs/RESEARCH.md`](docs/RESEARCH.md).
 | **Student self-service** | Students register for courses, see results and fees, update their phone and confirm their details. Anything that touches academic integrity goes through approval. |
 | **Google Workspace** | Sign in with the university's own Google accounts (verified server side, invite-only). |
 | **Multi-tenancy** | Each university has its own database schema. A token from one university never works at another. |
+| **Hosted or on-premise** | Run by the University SIS team for many universities, or by one university on its own server. Same code, same Docker images. |
+| **Setup wizard** | A new university answers a few questions; each answer configures the system and decides the next questions. |
+| **Platform Console** | The University SIS team onboards universities, manages their web addresses, checks DNS, and pauses or resumes them. |
 
 ## How it is different
 
@@ -84,6 +88,25 @@ and changes one thing: **the university configures the rules; the system does no
 
 The interface is designed **phone first** and scales up to desktop.
 
+## Two ways to run it: hosted or on-premise
+
+| | **Hosted** | **On-premise** |
+| --- | --- | --- |
+| Who runs the servers | The University SIS team | The university's ICT team |
+| Universities per installation | Many, one database schema each | One |
+| The university's address | Its own domain, e.g. `sis.niu.ac.ug`, pointed at the service | Its own domain, pointed at its own server |
+| How a university starts | Onboarded in the **Platform Console** | **Install screen** on first visit, protected by a setup code from the server log |
+| Then | The university's administrator answers the **setup wizard** | Same wizard |
+| Bundle | [`deploy/hosted`](deploy/hosted) | [`deploy/onprem`](deploy/onprem) |
+
+The worked example is **Nexus International University** (public information only): five faculties, three
+terms a year, staff email on Google, and its own domain, so the SIS becomes `sis.niu.ac.ug`.
+Choosing between the modes, and how the wizard's answers steer the setup:
+[`docs/DEPLOYMENT_OPTIONS.md`](docs/DEPLOYMENT_OPTIONS.md).
+
+<img src="docs/images/console-universities.png" alt="Platform Console: universities and their setup progress" width="780">
+<img src="docs/images/wizard-approvals.png" alt="Setup wizard: the approval chain follows the structure chosen earlier" width="780">
+
 ## Architecture at a glance
 
 ```mermaid
@@ -99,7 +122,8 @@ flowchart LR
       F[Automation]
     end
     G[(PostgreSQL<br/>one schema per university)]
-    A -- "JWT + X-University" --> B --> C --> D
+    P[Caddy: HTTPS,<br/>one domain per university] --> A
+    A -- "JWT (+ X-University on shared addresses)" --> B --> C --> D
     D --> E
     D --> F
     D --> G
@@ -108,15 +132,30 @@ flowchart LR
 ```
 
 * **Backend:** Django 5, Django REST Framework, `django-tenants` (schema per university), JWT, Google ID-token verification.
-* **Frontend:** React 18, TypeScript, MUI, Redux Toolkit Query, Zod.
+* **Frontend:** React 18, TypeScript, MUI, Redux Toolkit Query, Zod. Settings are read at start-up (`config.js`), so one build serves every university.
+* **Delivery:** two Docker images (`backend/Dockerfile`, `frontend/Dockerfile`) that run on their own or together behind Caddy (`deploy/`).
 * **Style of code:** business rules live in explicit *service* functions, not in hidden signals; every public function has a docstring.
 
 More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Try it
 
-A hosted demo is described in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). The demo university has these
-accounts (all with password `Demo@12345`, university key `demo`):
+The quickest way is the hosted bundle on your own computer (needs Docker; ports 80 and 443 free):
+
+```bash
+cd deploy/hosted && cp .env.example .env && docker compose up -d --build
+```
+
+| Open | |
+| --- | --- |
+| http://niu.localhost | NIU example university. Sample accounts are listed on its sign-in screen (password `Demo@12345`). |
+| http://demo.localhost | Demo University (accounts below). |
+| http://console.localhost | Platform Console: `ops@sis.test` / `Platform@12345`. |
+
+For the on-premise first run (install screen, then wizard), use `deploy/onprem` instead; see
+[`docs/ON_PREMISE.md`](docs/ON_PREMISE.md). The free online demo is described in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
+The Demo University has these accounts (all with password `Demo@12345`, university key `demo`):
 
 | Person | Email | What to try |
 | --- | --- | --- |
@@ -134,7 +173,11 @@ change the fee-clearance percentage or the approval chain and repeat.
 
 ## Run it on your computer
 
-You need Python 3.12+, Node 20+ and PostgreSQL 14+.
+**With Docker (recommended):** `docker compose up --build` in the repository root starts PostgreSQL, the API
+with auto-reload and the Vite dev server. Open http://localhost:5173 and use the key `niu`, `demo`, or
+`platform` (Platform Console, `ops@sis.test` / `Platform@12345`).
+
+**Without Docker:** you need Python 3.12+, Node 20+ and PostgreSQL 14+.
 
 ```bash
 # 1. Backend
@@ -144,7 +187,9 @@ pip install -r requirements.txt -r requirements-dev.txt
 cp .env.example .env                     # then edit database settings
 python manage.py migrate_schemas --shared
 python manage.py bootstrap_platform --domain localhost
-python manage.py seed_demo               # sample university and people
+python manage.py seed_demo               # Demo University (key demo)
+python manage.py seed_demo --example niu # NIU example (key niu)
+python manage.py create_operator --email ops@sis.test --password Platform@12345
 ALLOW_TENANT_HEADER=1 CORS_ALLOWED_ORIGINS=http://localhost:5173 python manage.py runserver
 
 # 2. Frontend (new terminal)
@@ -185,7 +230,10 @@ segregation of duties), automation (including failures), registration rules and 
 | [`docs/API.md`](docs/API.md) | Endpoints and permission codes |
 | [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) | Full user manual with screenshots, by role |
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | One-page summary of the same |
-| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Free hosting, step by step |
+| [`docs/DEPLOYMENT_OPTIONS.md`](docs/DEPLOYMENT_OPTIONS.md) | Hosted or on-premise: how to choose, and how the setup wizard steers the setup |
+| [`docs/HOSTED.md`](docs/HOSTED.md) | Running the hosted service and the Platform Console |
+| [`docs/ON_PREMISE.md`](docs/ON_PREMISE.md) | Installing on a university's own server: HTTPS, backups, upgrades |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Free online demo (Render, Neon, GitHub Pages), step by step |
 | [`backend/README.md`](backend/README.md), [`frontend/README.md`](frontend/README.md) | Working on each part |
 
 ## Honest limits
@@ -199,6 +247,12 @@ This is a student project, built to learn and to be examined. Please read it as 
 * Resources and assignment submissions are **links**, not file uploads. QR codes point to a public verification page; they are not cryptographically signed.
 * The demo runs on free hosting: the first request after a quiet period can take about a minute
   while the server wakes up.
+* **Moving a university** between hosted and on-premise is a documented manual procedure (export and
+  restore its schema), not a button.
+* The Platform Console's **DNS check** compares IP addresses; it cannot see CNAME chains or certificates.
+  Onboarding shows a one-time administrator password to pass on by hand: **no invitation emails** are sent.
+* The NIU example uses **public information only**. Its people, codes, fees and grading scale are invented,
+  and it does not claim that NIU uses or endorses the system.
 * No formal security audit has been done. See `docs/ARCHITECTURE.md` for what was and was not considered.
 
 ## Licence
