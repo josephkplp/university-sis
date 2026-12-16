@@ -189,7 +189,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 25,
     "EXCEPTION_HANDLER": "core.exceptions.handler",
-    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "verify": "30/min"},
+    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "verify": "30/min", "enquiry": "5/hour"},
 }
 
 SIMPLE_JWT = {

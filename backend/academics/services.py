@@ -76,6 +76,12 @@ def admit_application(application, decided_by, password=None, note=""):
         raise DomainError("This application has already been decided.", "already_decided")
     if User.objects.filter(email__iexact=application.email).exists():
         raise DomainError("A user with this email already exists.", "email_taken")
+    if not password:
+        from django.db import connection
+
+        from universities.services import check_google_email
+
+        check_google_email(connection.tenant, application.email)
 
     user = User.objects.create_user(
         email=application.email,

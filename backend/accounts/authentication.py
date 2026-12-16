@@ -7,13 +7,16 @@ and is rejected anywhere else.
 """
 
 from django.db import connection
+from django.utils import timezone
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 
 def issue_tokens(user):
-    """Return ``{"refresh", "access"}`` tokens tied to the current university."""
+    """Return ``{"refresh", "access"}`` tokens tied to the current university; record the sign-in time."""
+    user.last_login = timezone.now()
+    user.save(update_fields=["last_login"])
     refresh = RefreshToken.for_user(user)
     refresh["tenant"] = connection.schema_name
     return {"refresh": str(refresh), "access": str(refresh.access_token)}

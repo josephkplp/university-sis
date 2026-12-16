@@ -248,4 +248,4 @@ def fee_clearance(student, semester):
     paid_percent = amount_paid(invoice) * 100 / invoice.amount
     if paid_percent >= required:
         return True, ""
-    return False, f"Fees not cleared: {required.normalize()}% of the invoice must be paid before registering."
+    return False, f"Fees not cleared: {required.normalize():f}% of the invoice must be paid before registering."

@@ -10,7 +10,7 @@ import type {
   SiteInfo, AssignmentRow, Channel, ClearanceInfo, DegreeClass, DocRequest, Flow,
   GradeBand, IssuedDoc, Invoice, LogRow, MyStudent, Notice, Offering, OrgLevel, OrgUnit, Paged, Payment,
   PermissionInfo, Profile, Programme, Reference, RegistrationRow, Resource, ResultRow, Role, Rule, Semester,
-  SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock,
+  SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock, ApplicationRow, UniversityAdmin, Enquiry,
 } from "./types";
 
 export const API_URL: string = config.apiUrl;
@@ -60,7 +60,7 @@ export const api = createApi({
   baseQuery,
   tagTypes: ["Me", "Structure", "Roles", "Settings", "Flows", "Rules", "Approvals", "Students",
     "Courses", "Fees", "Results", "Notices", "Grading", "Learning", "Documents", "Tickets", "Channels",
-    "Setup", "Platform"],
+    "Setup", "Platform", "People", "Admissions"],
   endpoints: (b) => ({
     // What this address is (university, Platform Console or install screen). The
     // argument is the university key, so changing the key asks again.
@@ -100,6 +100,20 @@ export const api = createApi({
       query: (id) => ({ url: `/platform/domains/${id}/`, method: "DELETE" }), invalidatesTags: ["Platform"],
     }),
     checkDomain: b.query<DnsCheck, number>({ query: (id) => `/platform/domains/${id}/check/` }),
+    sendEnquiry: b.mutation<{ detail: string }, Body>({ query: (body) => post("/enquiries/", body) }),
+    enquiries: b.query<Enquiry[], void>({ query: () => "/platform/enquiries/", providesTags: ["Platform"] }),
+    updateEnquiry: b.mutation<Enquiry, { id: number; status: Enquiry["status"] }>({
+      query: ({ id, ...body }) => ({ url: `/platform/enquiries/${id}/`, method: "PATCH", body }), invalidatesTags: ["Platform"],
+    }),
+    universityAdmins: b.query<UniversityAdmin[], number>({
+      query: (id) => `/platform/universities/${id}/admins/`, providesTags: ["Platform"],
+    }),
+    addUniversityAdmin: b.mutation<{ email: string; one_time_password: string | null }, { id: number } & Body>({
+      query: ({ id, ...body }) => post(`/platform/universities/${id}/admins/`, body), invalidatesTags: ["Platform"],
+    }),
+    resetUniversityAdmin: b.mutation<{ email: string; one_time_password: string }, { id: number; user: number }>({
+      query: ({ id, user }) => post(`/platform/universities/${id}/admins/${user}/reset/`), invalidatesTags: ["Platform"],
+    }),
 
     login: b.mutation<
       { access: string; refresh: string; user: Profile },
@@ -150,8 +164,23 @@ export const api = createApi({
     delegate: b.mutation<void, { id: number; to_user: number; ends_on: string }>({
       query: ({ id, ...body }) => post(`/role-assignments/${id}/delegate/`, body), invalidatesTags: ["Roles"],
     }),
-    users: b.query<UserRow[], void>({ query: () => "/users/", transformResponse: rows<UserRow> }),
-    addUser: b.mutation<void, Body>({ query: (body) => post("/users/", body) }),
+    users: b.query<UserRow[], void>({ query: () => "/users/", transformResponse: rows<UserRow>, providesTags: ["People"] }),
+    addUser: b.mutation<UserRow, Body>({ query: (body) => post("/users/", body), invalidatesTags: ["People"] }),
+    updateUser: b.mutation<UserRow, { id: number } & Body>({
+      query: ({ id, ...body }) => ({ url: `/users/${id}/`, method: "PATCH", body }), invalidatesTags: ["People"],
+    }),
+
+    // Admissions
+    applications: b.query<ApplicationRow[], void>({
+      query: () => "/applications/", transformResponse: rows<ApplicationRow>, providesTags: ["Admissions"],
+    }),
+    addApplication: b.mutation<ApplicationRow, Body>({
+      query: (body) => post("/applications/", body), invalidatesTags: ["Admissions"],
+    }),
+    decideApplication: b.mutation<{ student_number?: string }, { id: number; verb: "admit" | "reject"; note?: string; password?: string | null }>({
+      query: ({ id, verb, ...body }) => post(`/applications/${id}/${verb}/`, body),
+      invalidatesTags: ["Admissions", "Students", "People"],
+    }),
 
     // Settings, approvals, automation
     settings: b.query<Record<string, SettingInfo>, void>({ query: () => "/settings/", providesTags: ["Settings"] }),
@@ -335,13 +364,14 @@ export const {
   useSetupQuery, useSaveSetupStepMutation, useFinishSetupMutation, useReopenSetupMutation, useSetupDnsQuery,
   useOperatorLoginMutation, useOperatorMeQuery, usePlatformOverviewQuery, usePlatformUniversitiesQuery,
   useOnboardUniversityMutation, useUpdateUniversityMutation, useAddDomainMutation, useRemoveDomainMutation,
-  useLazyCheckDomainQuery,
+  useLazyCheckDomainQuery, useSendEnquiryMutation, useEnquiriesQuery, useUpdateEnquiryMutation, useUniversityAdminsQuery, useAddUniversityAdminMutation, useResetUniversityAdminMutation,
   useLoginMutation, useGoogleLoginMutation, useMeQuery, useChangePasswordMutation,
   useOrgLevelsQuery, useAddLevelMutation, useOrgTreeQuery, useOrgUnitsQuery, useAddUnitMutation,
   useProgrammesQuery, useAddProgrammeMutation, useSemestersQuery,
   useRolesQuery, usePermissionCatalogueQuery, useUpdateRoleMutation, useAddRoleMutation,
   useAssignmentsQuery, useAddAssignmentMutation, useRemoveAssignmentMutation, useDelegateMutation,
-  useUsersQuery, useAddUserMutation,
+  useUsersQuery, useAddUserMutation, useUpdateUserMutation,
+  useApplicationsQuery, useAddApplicationMutation, useDecideApplicationMutation,
   useSettingsQuery, useSaveSettingsMutation, useFlowsQuery, useSaveFlowMutation,
   useInboxQuery, useMyRequestsQuery, useDecideMutation, useRulesQuery, useToggleRuleMutation,
   useAutomationLogsQuery, useNoticesQuery,

@@ -1,5 +1,7 @@
 """Create a ready-to-explore example university with sample people and data."""
 
+import datetime
+
 from django.core.management.base import BaseCommand, CommandError
 from django_tenants.utils import tenant_context
 
@@ -37,6 +39,8 @@ class Command(BaseCommand):
                 admin_email=example["admin"], admin_password=example["password"],
                 admin_first_name="Example", admin_last_name="Admin", is_example=True,
             )
+            university.plan, university.paid_until = "standard", datetime.date(2027, 9, 27)
+            university.save(update_fields=["plan", "paid_until"])
             with tenant_context(university):
                 FILLERS[key]()
             self.stdout.write(self.style.SUCCESS(

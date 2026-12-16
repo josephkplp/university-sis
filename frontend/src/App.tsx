@@ -1,8 +1,9 @@
 /**
  * The web app has three faces, chosen by asking the server what this address is
- * (`/api/site/`): a university (sign-in and the system itself), the Platform
- * Console of the University SIS team, or the first-run install screen of a new
- * on-premise installation. Screens a person has no permission for are not routed.
+ * (`/api/site/`): a university (public home page, sign-in and the system itself),
+ * the platform (public home page and the Platform Console at /console), or the
+ * first-run install screen of a new on-premise installation. Screens a person has
+ * no permission for are not routed.
  */
 import { Box, CircularProgress, Typography } from "@mui/material";
 import { Navigate, Route, Routes } from "react-router-dom";
@@ -14,7 +15,11 @@ import { config } from "./lib/config";
 import { can, canAny } from "./lib/permissions";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
 import ChannelsPage from "./pages/ChannelsPage";
+import AdmissionsPage from "./pages/AdmissionsPage";
 import ConsoleApp from "./pages/console/ConsoleApp";
+import PlatformHome from "./pages/home/PlatformHome";
+import UniversityHome from "./pages/home/UniversityHome";
+import PeoplePage from "./pages/PeoplePage";
 import DeskPage from "./pages/DeskPage";
 import DocumentsPage from "./pages/DocumentsPage";
 import GradingPage from "./pages/GradingPage";
@@ -50,7 +55,15 @@ export default function App() {
   if (problem?.data?.code === "university_suspended") return <LoginPage notice={problem.data.detail} />;
   if (problem?.data?.code === "unknown_address" && config.tenantMode === "domain") return <UnknownAddress />;
   if (site.data?.scope === "install") return <InstallPage />;
-  if (site.data?.scope === "platform") return <ConsoleApp />;
+  if (site.data?.scope === "platform") {
+    return (
+      <Routes>
+        <Route index element={<PlatformHome site={site.data} />} />
+        <Route path="console/*" element={<ConsoleApp />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    );
+  }
   return <UniversityApp site={site.data} />;
 }
 
@@ -79,6 +92,9 @@ function UniversityApp({ site }: { site?: SiteInfo }) {
       <Routes>
         <Route path="verify" element={<VerifyPage />} />
         <Route path="verify/:code" element={<VerifyPage />} />
+        <Route index element={<UniversityHome site={site} />} />
+        <Route path="student" element={<LoginPage site={site} portal="student" />} />
+        <Route path="staff" element={<LoginPage site={site} portal="staff" />} />
         <Route path="*" element={<LoginPage site={site} />} />
       </Routes>
     );
@@ -91,6 +107,9 @@ function UniversityApp({ site }: { site?: SiteInfo }) {
     <Routes>
       <Route path="verify" element={<VerifyPage />} />
       <Route path="verify/:code" element={<VerifyPage />} />
+      <Route path="login" element={<Navigate to="/" replace />} />
+      <Route path="student" element={<Navigate to="/" replace />} />
+      <Route path="staff" element={<Navigate to="/" replace />} />
       <Route element={<Layout profile={profile} />}>
         <Route index element={needsSetup ? <Navigate to="/setup" replace /> : <HomePage profile={profile} />} />
         {profile.is_student && (
@@ -115,6 +134,8 @@ function UniversityApp({ site }: { site?: SiteInfo }) {
         {canAny(profile, "fees.view", "payments.record") && <Route path="payments" element={<PaymentsPage profile={profile} />} />}
         {can(profile, "structure.manage") && <Route path="structure" element={<StructurePage />} />}
         {can(profile, "roles.manage") && <Route path="roles" element={<RolesPage />} />}
+        {can(profile, "users.manage") && <Route path="people" element={<PeoplePage site={site} />} />}
+        {can(profile, "admissions.manage") && <Route path="admissions" element={<AdmissionsPage site={site} />} />}
         {can(profile, "settings.manage") && (
           <>
             <Route path="setup" element={<SetupPage />} />

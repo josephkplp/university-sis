@@ -7,6 +7,7 @@ import AddBusinessIcon from "@mui/icons-material/AddBusiness";
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import HubIcon from "@mui/icons-material/Hub";
 import LogoutIcon from "@mui/icons-material/Logout";
+import MailIcon from "@mui/icons-material/Mail";
 import {
   Alert, AppBar, Box, Button, Card, CardContent, CircularProgress, Container, IconButton, Stack, Tab, Tabs,
   TextField, Toolbar, Typography,
@@ -17,6 +18,7 @@ import { api, errorText, useOperatorLoginMutation, useOperatorMeQuery } from "..
 import { signedIn, signedOut, universityChosen } from "../../app/authSlice";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { config } from "../../lib/config";
+import EnquiriesPage from "./EnquiriesPage";
 import OnboardPage from "./OnboardPage";
 import OverviewPage from "./OverviewPage";
 import UniversityPage from "./UniversityPage";
@@ -79,7 +81,7 @@ export default function ConsoleApp() {
   if (!token) return <ConsoleLogin />;
   if (me.isLoading || !me.data) return <Box sx={{ display: "grid", placeItems: "center", minHeight: "100vh" }}><CircularProgress /></Box>;
 
-  const tab = pathname.startsWith("/onboard") ? "/onboard" : "/";
+  const tab = pathname.startsWith("/console/onboard") ? "onboard" : pathname.startsWith("/console/enquiries") ? "enquiries" : "universities";
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <AppBar position="sticky" elevation={0} sx={{ bgcolor: "primary.main" }}>
@@ -94,16 +96,18 @@ export default function ConsoleApp() {
           </IconButton>
         </Toolbar>
         <Tabs value={tab} textColor="inherit" indicatorColor="secondary" sx={{ px: 1 }}>
-          <Tab value="/" label="Universities" icon={<DashboardIcon />} iconPosition="start" component={RouterLink} to="/" />
-          <Tab value="/onboard" label="Onboard" icon={<AddBusinessIcon />} iconPosition="start" component={RouterLink} to="/onboard" />
+          <Tab value="universities" label="Universities" icon={<DashboardIcon />} iconPosition="start" component={RouterLink} to="/console" />
+          <Tab value="enquiries" label="Enquiries" icon={<MailIcon />} iconPosition="start" component={RouterLink} to="/console/enquiries" />
+          <Tab value="onboard" label="Onboard" icon={<AddBusinessIcon />} iconPosition="start" component={RouterLink} to="/console/onboard" />
         </Tabs>
       </AppBar>
       <Container maxWidth="lg" sx={{ py: 4 }}>
         <Routes>
           <Route index element={<OverviewPage />} />
           <Route path="onboard" element={<OnboardPage />} />
+          <Route path="enquiries" element={<EnquiriesPage />} />
           <Route path="universities/:id" element={<UniversityPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/console" replace />} />
         </Routes>
       </Container>
     </Box>

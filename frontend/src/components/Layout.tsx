@@ -9,6 +9,8 @@ import AssignmentIcon from "@mui/icons-material/Assignment";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
 import GradeIcon from "@mui/icons-material/Grade";
 import GroupsIcon from "@mui/icons-material/Groups";
+import HowToRegIcon from "@mui/icons-material/HowToReg";
+import PersonAddIcon from "@mui/icons-material/PersonAdd";
 import HomeIcon from "@mui/icons-material/Home";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -53,6 +55,7 @@ export function navFor(profile: Profile): NavItem[] {
     );
   }
   if (can(profile, "approvals.act")) items.push({ to: "/approvals", label: "Approvals", icon: <FactCheckIcon />, group: "Work" });
+  if (can(profile, "admissions.manage")) items.push({ to: "/admissions", label: "Admissions", icon: <HowToRegIcon />, group: "Work" });
   if (can(profile, "students.view")) items.push({ to: "/students", label: "Students", icon: <GroupsIcon />, group: "Work" });
   if (canAny(profile, "marks.enter", "marks.override")) items.push({ to: "/marks", label: "Marks", icon: <AssignmentIcon />, group: "Work" });
   if (canAny(profile, "marks.enter", "marks.override")) items.push({ to: "/teaching", label: "Teaching", icon: <MenuBookIcon />, group: "Work" });
@@ -62,7 +65,8 @@ export function navFor(profile: Profile): NavItem[] {
   if (can(profile, "grading.manage")) items.push({ to: "/grading", label: "Grading", icon: <GradeIcon />, group: "Set-up" });
   if (can(profile, "channels.manage")) items.push({ to: "/channels", label: "Payment channels", icon: <AccountBalanceIcon />, group: "Set-up" });
   if (can(profile, "structure.manage")) items.push({ to: "/structure", label: "Structure", icon: <AccountTreeIcon />, group: "Set-up" });
-  if (can(profile, "roles.manage")) items.push({ to: "/roles", label: "Roles & people", icon: <AdminPanelSettingsIcon />, group: "Set-up" });
+  if (can(profile, "users.manage")) items.push({ to: "/people", label: "People", icon: <PersonAddIcon />, group: "Set-up" });
+  if (can(profile, "roles.manage")) items.push({ to: "/roles", label: "Roles", icon: <AdminPanelSettingsIcon />, group: "Set-up" });
   if (can(profile, "settings.manage")) {
     items.push(
       { to: "/setup", label: profile.setup_complete === false ? "Setup wizard (to finish)" : "Setup wizard", icon: <RocketLaunchIcon />, group: "Set-up" },

@@ -95,7 +95,7 @@ def eligibility(student):
     ok = transcript["credits_earned"] >= required and Decimal(transcript["cgpa"]) >= minimum
     return {
         "earned_credits": transcript["credits_earned"], "required_credits": int(required),
-        "cgpa": transcript["cgpa"], "min_cgpa": str(minimum.normalize()), "eligible": ok,
+        "cgpa": transcript["cgpa"], "min_cgpa": format(minimum.normalize(), "f"), "eligible": ok,
         "classification": transcript["classification"],
     }
 

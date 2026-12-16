@@ -292,3 +292,86 @@ def install(*, setup_code, name, short_name, domain, admin_email, admin_password
     installation.installed_at = timezone.now()
     installation.save(update_fields=["setup_code_hash", "installed_at"])
     return university, admin
+
+
+# --- University administrators (created by the platform team) ---------------------------------------------------
+
+
+def check_google_email(university, email):
+    """Refuse an email that cannot use Google sign-in at ``university``.
+
+    Google sign-in accepts only accounts of the university's Google Workspace
+    domain, so a Google-only account must have an email in that domain.
+    """
+    workspace = (university.google_workspace_domain or "").lower()
+    if not workspace:
+        raise DomainError(
+            "Google sign-in is off for this university: give the person a password instead.", "google_disabled"
+        )
+    if not email.lower().endswith("@" + workspace):
+        raise DomainError(
+            f"Google sign-in only accepts {workspace} accounts. Use an @{workspace} email or give a password.",
+            "google_wrong_domain",
+        )
+
+
+def _admins():
+    """Users holding the protected University Admin role in the current schema."""
+    from accounts.models import User
+
+    return User.objects.filter(assignments__role__code="admin").distinct().order_by("email")
+
+
+def list_admins(university):
+    """Return the university's administrators as plain dictionaries."""
+    with schema_context(university.schema_name):
+        return [
+            {
+                "id": u.id, "email": u.email, "name": u.full_name, "is_active": u.is_active,
+                "signin": "password" if u.has_usable_password() else "google",
+                "must_change_password": u.must_change_password, "last_login": u.last_login,
+            }
+            for u in _admins()
+        ]
+
+
+def add_admin(university, email, first_name="", last_name="", google=False):
+    """Create another University Administrator; return ``(user, one_time_password or None)``.
+
+    With ``google`` the account has no password and signs in with the
+    university's Google Workspace; otherwise a one-time password is generated
+    and must be changed at first sign-in.
+    """
+    from access.models import Role, RoleAssignment
+    from accounts.models import User
+
+    email = (email or "").strip().lower()
+    if google:
+        check_google_email(university, email)
+    password = None if google else secrets.token_urlsafe(12)
+    with schema_context(university.schema_name), transaction.atomic():
+        if User.objects.filter(email__iexact=email).exists():
+            raise DomainError(f"{email} already has an account at this university.", "email_taken")
+        user = User.objects.create_user(
+            email=email, password=password, first_name=first_name, last_name=last_name,
+            must_change_password=bool(password),
+        )
+        RoleAssignment.objects.create(
+            user=user, role=Role.objects.get(code="admin"), unit=None,
+            position=RoleAssignment.Position.HEAD, title="University Administrator",
+        )
+    return user, password
+
+
+def reset_admin_password(university, user_id):
+    """Give an administrator a new one-time password (also re-activates the account)."""
+    with schema_context(university.schema_name):
+        user = _admins().filter(pk=user_id).first()
+        if user is None:
+            raise DomainError("No such administrator at this university.", "not_found")
+        password = secrets.token_urlsafe(12)
+        user.set_password(password)
+        user.must_change_password = True
+        user.is_active = True
+        user.save(update_fields=["password", "must_change_password", "is_active"])
+        return user, password

@@ -58,6 +58,31 @@ class LoginTests(SISTestCase):
         self.assertEqual(me.status_code, 200)
 
 
+class RegisterPeopleTests(SISTestCase):
+    """Administrators register people with a temporary password or Google Workspace sign-in."""
+
+    def test_password_account_must_change_it(self):
+        """A person registered with a temporary password must change it at first sign-in."""
+        resp = self.api("post", "/api/users/", self.admin,
+                        {"email": "new.lecturer@uni1.ac.ug", "first_name": "New", "password": "Temp-pass-2026"})
+        self.assertEqual(resp.status_code, 201)
+        self.assertTrue(resp.json()["must_change_password"])
+
+    def test_google_account_needs_a_workspace_email(self):
+        """Without a password the email must belong to the university's Google Workspace domain."""
+        ok = self.api("post", "/api/users/", self.admin, {"email": "new.lecturer@uni1.ac.ug"})
+        self.assertEqual(ok.status_code, 201)
+        gmail = self.api("post", "/api/users/", self.admin, {"email": "new.lecturer@gmail.com"})
+        self.assertEqual(gmail.json()["code"], "google_wrong_domain")
+
+    def test_google_account_refused_when_google_is_off(self):
+        """With Google sign-in off, a password is required."""
+        self.tenant.google_workspace_domain = ""
+        self.tenant.save()
+        resp = self.api("post", "/api/users/", self.admin, {"email": "new.lecturer@uni1.ac.ug"})
+        self.assertEqual(resp.json()["code"], "google_disabled")
+
+
 class GoogleLoginTests(SISTestCase):
     """Google Workspace ID-token sign-in (token verification is mocked)."""
 

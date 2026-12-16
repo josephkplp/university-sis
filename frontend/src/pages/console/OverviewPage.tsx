@@ -6,6 +6,7 @@ import {
 import { Link as RouterLink } from "react-router-dom";
 import { usePlatformOverviewQuery, usePlatformUniversitiesQuery } from "../../api/api";
 import { Async, Empty, Page } from "../../components/Page";
+import { PLAN_NAMES } from "./EnquiriesPage";
 
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
@@ -22,13 +23,15 @@ export default function OverviewPage() {
   const o = overview.data;
   return (
     <Page title="Universities" subtitle="Every university on this installation, its addresses and how far it has got with setup."
-      actions={<Button variant="contained" component={RouterLink} to="/onboard">Onboard a university</Button>}>
+      actions={<Button variant="contained" component={RouterLink} to="/console/onboard">Onboard a university</Button>}>
       <Async loading={overview.isLoading} error={overview.error}>
         {o && (
           <>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mb: 2 }}>
               <Stat label="Universities" value={o.universities} />
               <Stat label="Active / paused" value={`${o.active} / ${o.suspended}`} />
+              <Stat label="Renewals due (30 days)" value={o.renewals_due} />
+              <Stat label="New enquiries" value={o.new_enquiries} />
               <Stat label="Mode" value={o.mode === "onprem" ? "On-premise" : "Hosted"} />
               <Stat label="Database" value={o.database} />
             </Stack>
@@ -48,7 +51,7 @@ export default function OverviewPage() {
               <TableHead>
                 <TableRow>
                   <TableCell>University</TableCell><TableCell>Addresses</TableCell><TableCell>Setup</TableCell>
-                  <TableCell>People</TableCell><TableCell>Status</TableCell><TableCell />
+                  <TableCell>People</TableCell><TableCell>Plan</TableCell><TableCell>Status</TableCell><TableCell />
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -69,12 +72,18 @@ export default function OverviewPage() {
                     </TableCell>
                     <TableCell>{u.people.users} users · {u.people.students} students</TableCell>
                     <TableCell>
+                      {PLAN_NAMES[u.plan]}
+                      <Typography variant="caption" display="block" color={u.paid_until && u.paid_until < new Date().toISOString().slice(0, 10) ? "error" : "text.secondary"}>
+                        {u.paid_until ? `paid until ${u.paid_until}` : "no end date"}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
                       <Stack direction="row" spacing={0.5}>
                         <Chip size="small" color={u.is_active ? "primary" : "warning"} label={u.is_active ? "Active" : "Paused"} />
                         {u.is_example && <Chip size="small" variant="outlined" label="Example" />}
                       </Stack>
                     </TableCell>
-                    <TableCell><Button size="small" component={RouterLink} to={`/universities/${u.id}`}>Manage</Button></TableCell>
+                    <TableCell><Button size="small" component={RouterLink} to={`/console/universities/${u.id}`}>Manage</Button></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

@@ -36,6 +36,15 @@ class RoutingTests(SISTestCase):
         super().setUp()
         make_platform()
 
+    def test_university_home_page_lists_faculties_and_programmes(self):
+        """``/api/site/`` gives the public catalogue: top units, their programmes with level, the current term."""
+        body = Client(HTTP_HOST="uni1.localhost").get("/api/site/").json()
+        science = body["catalogue"]["faculties"][0]
+        self.assertEqual(science["name"], "Science")
+        self.assertEqual(science["programmes"][0]["code"], "BSC-CS")
+        self.assertEqual(science["programmes"][0]["level"], "Bachelor's")
+        self.assertTrue(body["catalogue"]["current_term"]["registration_open"])
+
     def test_university_address_describes_the_university(self):
         """``/api/site/`` on a university's domain names it and shows no example accounts."""
         body = Client(HTTP_HOST="uni1.localhost").get("/api/site/").json()
@@ -120,6 +129,83 @@ class PlatformConsoleTests(SISTestCase):
         uni1 = next(r for r in rows if r["schema_name"] == "uni1")
         self.assertEqual(uni1["domains"][0]["domain"], "uni1.localhost")
         self.assertFalse(uni1["setup"]["complete"])
+
+    def test_operator_creates_and_resets_university_administrators(self):
+        """The platform team adds administrators (password or Workspace Google) and resets passwords."""
+        url = f"/api/platform/universities/{self.tenant.pk}/admins/"
+        made = self.console.post(url, {"email": "ict@uni1.ac.ug", "first_name": "Ivy"},
+                                 content_type="application/json", **self.headers())
+        self.assertEqual(made.status_code, 201)
+        one_time = made.json()["one_time_password"]
+        google = self.console.post(url, {"email": "head.ict@uni1.ac.ug", "signin": "google"},
+                                   content_type="application/json", **self.headers())
+        self.assertIsNone(google.json()["one_time_password"])
+        gmail = self.console.post(url, {"email": "someone@gmail.com", "signin": "google"},
+                                  content_type="application/json", **self.headers())
+        self.assertEqual(gmail.json()["code"], "google_wrong_domain")
+
+        admins = {a["email"]: a for a in self.console.get(url, **self.headers()).json()}
+        self.assertEqual(admins["ict@uni1.ac.ug"]["signin"], "password")
+        self.assertTrue(admins["ict@uni1.ac.ug"]["must_change_password"])
+        self.assertEqual(admins["head.ict@uni1.ac.ug"]["signin"], "google")
+        self.assertIn("admin@uni1.ac.ug", admins)
+
+        connection.set_tenant(self.tenant)
+        signed_in = self.client.post("/api/auth/login/", {"email": "ict@uni1.ac.ug", "password": one_time},
+                                     content_type="application/json")
+        self.assertTrue(signed_in.json()["user"]["must_change_password"])
+        self.assertIn("users.manage", signed_in.json()["user"]["permissions"])
+
+        reset = self.console.post(f"{url}{admins['ict@uni1.ac.ug']['id']}/reset/", **self.headers())
+        self.assertNotEqual(reset.json()["one_time_password"], one_time)
+        connection.set_tenant(self.tenant)
+        old = self.client.post("/api/auth/login/", {"email": "ict@uni1.ac.ug", "password": one_time},
+                               content_type="application/json")
+        self.assertEqual(old.status_code, 401)
+
+    def test_enquiry_from_the_home_page_becomes_a_university(self):
+        """A visitor asks for a quote; an operator sees it, onboards from it, and it is marked signed up."""
+        sent = self.console.post("/api/enquiries/", {
+            "name": "Grace N.", "email": "ict@example.ac.ug", "institution": "Example University",
+            "students": 4000, "plan": "standard", "deployment": "hosted", "message": "We would like a demonstration.",
+        }, content_type="application/json")
+        self.assertEqual(sent.status_code, 201)
+        enquiry = self.console.get("/api/platform/enquiries/", **self.headers()).json()[0]
+        self.assertEqual(enquiry["status"], "new")
+        self.assertEqual(self.console.get("/api/platform/overview/", **self.headers()).json()["new_enquiries"], 1)
+
+        made = self.console.post("/api/platform/universities/", {
+            "name": "Example University", "short_name": "EXU", "domain": "exu.localhost",
+            "admin_email": "admin@example.ac.ug", "plan": "enterprise", "paid_until": "2027-09-30",
+            "enquiry": enquiry["id"],
+        }, content_type="application/json", **self.headers())
+        self.assertEqual(made.status_code, 201)
+        self.assertEqual(made.json()["university"]["plan"], "enterprise")
+        self.assertEqual(made.json()["university"]["paid_until"], "2027-09-30")
+        enquiry = self.console.get("/api/platform/enquiries/", **self.headers()).json()[0]
+        self.assertEqual(enquiry["status"], "won")
+        self.assertEqual(enquiry["university"], made.json()["university"]["id"])
+
+    def test_operator_changes_plan_and_paid_until(self):
+        """The subscription is edited in the console; a lapsing one counts as a renewal due."""
+        url = f"/api/platform/universities/{self.tenant.pk}/"
+        row = self.console.patch(url, {"plan": "starter", "paid_until": "2026-01-31"},
+                                 content_type="application/json", **self.headers()).json()
+        self.assertEqual((row["plan"], row["paid_until"]), ("starter", "2026-01-31"))
+        self.assertEqual(self.console.get("/api/platform/overview/", **self.headers()).json()["renewals_due"], 1)
+
+    def test_home_page_lists_universities_automatically(self):
+        """Onboarded universities appear on the product's home page, unless paused or unlisted."""
+        site = self.console.get("/api/site/").json()
+        self.assertIn({"name": "University One", "short_name": "", "address": "uni1.localhost", "is_example": False},
+                      site["universities"])
+        self.console.patch(f"/api/platform/universities/{self.tenant.pk}/", {"listed": False},
+                           content_type="application/json", **self.headers())
+        self.assertEqual(self.console.get("/api/site/").json()["universities"], [])
+
+    def test_enquiries_are_only_for_operators(self):
+        """Anonymous visitors can send enquiries but not read them."""
+        self.assertEqual(self.console.get("/api/platform/enquiries/").status_code, 401)
 
     def test_non_staff_and_university_tokens_are_refused(self):
         """Only staff of the platform may use it; a university admin's token does not work there."""
@@ -252,7 +338,7 @@ class ExampleUniversityTests(TestCase):
         self.assertTrue(niu.is_example)
         self.assertEqual(sorted(niu.domains.values_list("domain", flat=True)), ["niu", "niu.localhost"])
         with tenant_context(niu):
-            from academics.models import OrgUnit, Student
+            from academics.models import OrgUnit
             from approvals.models import ApprovalFlow
             from core.settings_registry import get_setting
             from onboarding.services import is_complete
@@ -263,5 +349,40 @@ class ExampleUniversityTests(TestCase):
             chain = list(ApprovalFlow.objects.get(action="results.approve").steps.values_list("role__code", flat=True))
             self.assertEqual(chain, ["dean", "registrar"])
             self.assertTrue(is_complete())
-            self.assertEqual(Student.objects.get().user.email, "student@niu.test")
+            self.full_demo_is_consistent()
         connection.set_schema_to_public()
+
+    def full_demo_is_consistent(self):
+        """Every faculty has programmes; history, fees, approvals and services are in place."""
+        from academics.models import Application, OrgUnit, Programme, Student
+        from approvals.models import ApprovalRequest
+        from credentials.services import verify
+        from fees.services import fee_clearance
+        from results.models import Result
+        from results.services import build_transcript
+        from support.models import Ticket
+        from universities import niu_demo
+
+        for faculty in OrgUnit.objects.all():
+            self.assertTrue(Programme.objects.filter(unit=faculty).exists(), faculty.name)
+        self.assertEqual(Programme.objects.count(), sum(len(p) for p in niu_demo.CATALOGUE.values()))
+        self.assertEqual(Student.objects.count(), len(niu_demo.CONTINUING) + len(niu_demo.NEW))
+
+        sarah = Student.objects.get(user__email="student@niu.test")
+        self.assertEqual(sarah.student_number, "2025/BSC-CS/0001")
+        transcript = build_transcript(sarah)
+        self.assertEqual(transcript["credits_earned"], 15 * 3 + 3)  # three past terms plus STA2101 this term
+        self.assertTrue(fee_clearance(sarah, sarah.registrations.latest("pk").offering.semester)[0])
+
+        brian = Student.objects.get(user__email="brian.ssemakula@niu.test")
+        self.assertFalse(brian.registrations.filter(offering__semester__is_current=True).exists())
+        reason = fee_clearance(brian, sarah.registrations.latest("pk").offering.semester)[1]
+        self.assertIn(" 50% of the invoice", reason)  # a plain number, never "5E+1%"
+
+        statuses = set(Result.objects.values_list("status", flat=True))
+        self.assertEqual(statuses, {"draft", "submitted", "approved"})
+        pending = ApprovalRequest.objects.filter(action="results.approve", status="pending")
+        self.assertEqual({r.current_step for r in pending}, {0, 1})  # some with the Dean, one with the Registrar
+        self.assertEqual(Application.objects.filter(status="submitted").count(), len(niu_demo.APPLICANTS))
+        self.assertEqual(Ticket.objects.count(), 2)
+        self.assertTrue(verify("NIUX-2026-DEMO")["valid"])

@@ -133,7 +133,15 @@ export interface AssignmentRow {
   id: number; user: number; user_email: string; role: number; role_name: string;
   unit: number | null; unit_name: string | null; position: string; title: string;
 }
-export interface UserRow { id: number; email: string; first_name: string; last_name: string }
+export interface UserRow {
+  id: number; email: string; first_name: string; last_name: string;
+  is_active?: boolean; must_change_password?: boolean; signin?: "password" | "google";
+}
+export interface ApplicationRow {
+  id: number; first_name: string; last_name: string; email: string; phone: string;
+  programme: number; entry_semester: number; fee_category: number | null;
+  status: "submitted" | "admitted" | "rejected"; decision_note: string; decided_at: string | null; student: number | null;
+}
 export interface SettingInfo { value: unknown; default: unknown; description: string }
 export interface FlowStep { id?: number; order: number; role: number; label: string }
 export interface Flow { id: number; action: string; name: string; is_active: boolean; steps: FlowStep[] }
@@ -160,6 +168,19 @@ export interface SiteInfo {
   short_name?: string;
   google?: { enabled: boolean; client_id: string; domain: string };
   example?: { password: string; accounts: { role: string; email: string }[] };
+  catalogue?: Catalogue;
+  universities?: DirectoryEntry[];
+}
+export interface CatalogueProgramme { code: string; name: string; level: string; terms: number }
+export interface Catalogue {
+  faculties: { name: string; code: string; programmes: CatalogueProgramme[] }[];
+  terms_per_year: number;
+  current_term: { name: string; start: string; end: string; registration_open: boolean } | null;
+}
+export interface DirectoryEntry { name: string; short_name: string; address: string; is_example: boolean }
+export interface UniversityAdmin {
+  id: number; email: string; name: string; is_active: boolean; signin: "password" | "google";
+  must_change_password: boolean; last_login: string | null;
 }
 
 export interface SetupOption { value: string; label: string; help?: string }
@@ -213,6 +234,9 @@ export interface PlatformUniversity {
   is_example: boolean;
   created_on: string;
   google_workspace_domain: string;
+  plan: Plan;
+  paid_until: string | null;
+  listed: boolean;
   domains: PlatformDomain[];
   setup: { complete: boolean; done: number; total: number };
   people: { users: number; students: number };
@@ -225,10 +249,18 @@ export interface PlatformOverview {
   universities: number;
   active: number;
   suspended: number;
+  renewals_due: number;
+  new_enquiries: number;
   database: string;
   cname_target: string;
   public_ips: string[];
   platform_domains: string[];
+}
+export type Plan = "starter" | "standard" | "enterprise";
+export interface Enquiry {
+  id: number; name: string; email: string; phone: string; institution: string; website: string;
+  students: number | null; plan: Plan; deployment: "hosted" | "onprem"; message: string;
+  status: "new" | "contacted" | "won" | "closed"; university: number | null; created_at: string;
 }
 export interface Onboarded {
   university: PlatformUniversity;
