@@ -1,5 +1,6 @@
 /** Student: official transcript built from approved results, following the university's term and CGPA rules. */
-import { Box, Card, CardContent, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import { Box, Button, Card, CardContent, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
 import { useTranscriptQuery } from "../api/api";
 import { Async, Empty, Page } from "../components/Page";
 
@@ -27,6 +28,9 @@ export default function ResultsPage() {
                 <Typography variant="h3">{data.credits_earned}</Typography>
               </CardContent></Card>
             </Stack>
+            {data.terms.length > 0 && (
+              <Button component={RouterLink} to="/documents" variant="outlined" sx={{ mb: 2 }}>Get a verifiable statement for employers</Button>
+            )}
             <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 3 }}>
               Your university has {data.term_system === "trimester" ? "three trimesters" : "two semesters"} a year. {POLICY[data.retake_policy]}
             </Typography>

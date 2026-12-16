@@ -89,6 +89,17 @@ class MyDocumentRequestsView(APIView):
         return Response(DocumentRequestSerializer(row).data, status=201)
 
 
+class MyResultsStatementView(APIView):
+    """``POST /api/me/results-statement/`` - a continuing student gets a verifiable statement of results at once."""
+
+    permission_classes = [IsStudent]
+
+    def post(self, request):
+        """Issue (or return today's) statement of the student's approved results."""
+        document = services.issue_results_statement(request.user.student)
+        return Response(IssuedDocumentSerializer(document).data, status=201)
+
+
 class MyDocumentsView(APIView):
     """``GET /api/me/documents/`` - the student's issued, verifiable documents."""
 

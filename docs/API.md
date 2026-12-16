@@ -69,6 +69,7 @@ Settings `academics.term_system` (semester or trimester), `grading.retake_policy
 | `/clearance-items/`, `GET /clearance/`, `POST /clearance/set/` | Define items; clear or reopen a student's item. Needs `clearance.manage`. |
 | `GET /me/clearance/` | Student's checklist, credits, CGPA and eligibility. |
 | `/me/document-requests/`, `/me/documents/` | Student requests and issued documents. |
+| `POST /me/results-statement/` | Student: issues at once a verifiable statement of approved results to date (setting `documents.results_statement`). Same-day repeat returns the same document. |
 | `/document-requests/` (`POST .../advance/`), `POST /documents/{id}/revoke/` | Office handling. Needs `documents.manage`. |
 | `GET /verify/{code}/` | **Public**, throttled (30/min). Returns name, programme, classification, issue date, validity. |
 | `/me/tickets/` (`POST .../reply/`), `/tickets/` (`POST .../reply/`) | Help desk. Staff need `tickets.handle`. |

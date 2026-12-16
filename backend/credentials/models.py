@@ -68,6 +68,7 @@ class IssuedDocument(models.Model):
         TRANSCRIPT = "transcript", "Official transcript"
         CERTIFICATE = "certificate", "Degree certificate"
         LETTER = "letter", "Letter of completion"
+        RESULTS = "results", "Statement of results"
 
     code = models.CharField(max_length=12, unique=True)
     kind = models.CharField(max_length=12, choices=Kind.choices)

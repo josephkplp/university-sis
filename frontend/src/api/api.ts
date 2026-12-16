@@ -335,6 +335,9 @@ export const api = createApi({
     requestDoc: b.mutation<DocRequest, { kind: string; delivery: string; address?: string }>({
       query: (body) => post("/me/document-requests/", body), invalidatesTags: ["Documents", "Approvals"],
     }),
+    createResultsStatement: b.mutation<IssuedDoc, void>({
+      query: () => post("/me/results-statement/", {}), invalidatesTags: ["Documents"],
+    }),
     myDocuments: b.query<IssuedDoc[], void>({ query: () => "/me/documents/", providesTags: ["Documents"] }),
     docDesk: b.query<DocRequest[], string | void>({
       query: (status) => `/document-requests/${status ? `?status=${status}` : ""}`,
@@ -391,7 +394,7 @@ export const {
   useChannelsQuery, useAddChannelMutation, useRevokeChannelMutation,
   useMyWorkQuery, useSubmitWorkMutation, useResourcesQuery, useAddResourceMutation, useDeleteResourceMutation,
   useAssignmentsOfQuery, useAddAssignment2Mutation, useSubmissionsOfQuery, useMarkSubmissionMutation,
-  useMyClearanceQuery, useMyDocRequestsQuery, useRequestDocMutation, useMyDocumentsQuery, useDocDeskQuery,
+  useMyClearanceQuery, useMyDocRequestsQuery, useRequestDocMutation, useCreateResultsStatementMutation, useMyDocumentsQuery, useDocDeskQuery,
   useAdvanceDocMutation, useClearanceOfQuery, useSetClearanceMutation,
   useMyTicketsQuery, useOpenTicketMutation, useStudentReplyMutation, useTicketQueueQuery, useStaffReplyMutation,
 } = api;

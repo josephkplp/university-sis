@@ -6,7 +6,7 @@ import { Alert, Box, Button, Card, CardContent, Chip, Dialog, DialogActions, Dia
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { useAppSelector } from "../app/hooks";
-import { errorText, useMeQuery, useMyClearanceQuery, useMyDocRequestsQuery, useMyDocumentsQuery, useRequestDocMutation, useSettingsQuery } from "../api/api";
+import { errorText, useMeQuery, useMyClearanceQuery, useMyDocRequestsQuery, useCreateResultsStatementMutation, useMyDocumentsQuery, useRequestDocMutation, useSettingsQuery } from "../api/api";
 import type { DocRequest, IssuedDoc } from "../api/types";
 import { Async, Empty, Page } from "../components/Page";
 import { useToast } from "../components/Toast";
@@ -95,6 +95,7 @@ export default function DocumentsPage() {
   const docs = useMyDocumentsQuery();
   const { data: settings } = useSettingsQuery();
   const [request, { isLoading }] = useRequestDocMutation();
+  const [makeStatement, statement] = useCreateResultsStatementMutation();
   const [form, setForm] = useState({ kind: "transcript", delivery: "download", address: "" });
   const [view, setView] = useState<IssuedDoc | null>(null);
   const options = (settings?.["documents.delivery_options"]?.value as string[] | undefined) ?? ["download", "collect", "courier"];
@@ -103,6 +104,12 @@ export default function DocumentsPage() {
   const send = async () => {
     const res = await request({ ...form, address: form.delivery === "courier" ? form.address : "" });
     toast.show("error" in res ? errorText(res.error) : "Request sent. You can follow every step below.", "error" in res ? "error" : "success");
+  };
+
+  const getStatement = async () => {
+    const res = await makeStatement();
+    if ("error" in res) toast.show(errorText(res.error), "error");
+    else setView(res.data);
   };
 
   return (
@@ -133,6 +140,16 @@ export default function DocumentsPage() {
           </CardContent></Card>
         )}
       </Async>
+
+      {settings?.["documents.results_statement"]?.value !== false && (
+        <Card sx={{ mb: 3 }}><CardContent>
+          <Typography variant="h6">Statement of results for employers</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ my: 1 }}>
+            Still studying? Get your approved results to date as a document with a QR code and a code that an employer can check online. It is issued at once and needs no approval.
+          </Typography>
+          <Button variant="contained" onClick={getStatement} disabled={statement.isLoading}>Get my statement of results</Button>
+        </CardContent></Card>
+      )}
 
       <Card sx={{ mb: 3 }}><CardContent>
         <Typography variant="h6" sx={{ mb: 2 }}>Request a document</Typography>

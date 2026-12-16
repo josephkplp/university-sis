@@ -140,6 +140,11 @@ DEFINITIONS = {
         _delivery_options,
         "Ways a graduate can receive a document (download, collect, courier)",
     ),
+    "documents.results_statement": (
+        True,
+        _boolean,
+        "Let continuing students generate a verifiable statement of their results themselves, with no approval",
+    ),
     "support.response_hours": (48, _number(1, 720), "Hours within which the office should first reply to a help-desk ticket"),
     "students.number_format": ("{year}/{programme}/{seq:04d}", _number_format, "Student number template"),
 }

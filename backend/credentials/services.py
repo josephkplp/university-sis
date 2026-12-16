@@ -151,6 +151,10 @@ def request_document(student, kind, delivery, address="", note=""):
     """
     if kind not in IssuedDocument.Kind.values:
         raise DomainError("Unknown document type.", "bad_kind")
+    if kind == IssuedDocument.Kind.RESULTS:
+        raise DomainError(
+            "A statement of results needs no request: use 'Get my statement of results' and it is issued at once.", "self_service"
+        )
     options = get_setting("documents.delivery_options")
     if delivery not in options:
         raise DomainError(f"Choose a delivery option: {', '.join(options)}.", "bad_delivery")
@@ -195,6 +199,44 @@ def issue_document(student, kind, issued_by=None):
     return IssuedDocument.objects.create(
         code=new_code(), kind=kind, student=student, snapshot=base, issued_by=issued_by
     )
+
+
+def issue_results_statement(student):
+    """Issue, at once, a verifiable statement of the student's approved results to date.
+
+    Continuing students need to show employers and other institutions their
+    results before they graduate. The statement holds only results the
+    university has already approved, carries a code and QR that anyone can
+    check, and needs no approval or clearance because it states nothing that
+    is not already official. Asking again on the same day with no change
+    returns the same document.
+
+    Raises:
+        DomainError: ``disabled`` (the university switched it off),
+            ``not_active`` (suspended or withdrawn), ``no_results`` (nothing approved yet).
+
+    """
+    if not get_setting("documents.results_statement"):
+        raise DomainError("Your university has not switched on instant statements of results.", "disabled")
+    if student.status not in ("active", "graduated"):
+        raise DomainError("Statements of results are available to active students and graduates.", "not_active")
+    transcript = build_transcript(student)
+    if not transcript["terms"]:
+        raise DomainError("You have no approved results yet.", "no_results")
+    today = timezone.localdate().isoformat()
+    existing = IssuedDocument.objects.filter(student=student, kind=IssuedDocument.Kind.RESULTS, revoked=False).first()
+    if (
+        existing
+        and existing.snapshot.get("issued_on") == today
+        and existing.snapshot.get("cgpa") == transcript["cgpa"]
+        and existing.snapshot.get("credits_earned") == transcript["credits_earned"]
+    ):
+        return existing
+    document = issue_document(student, IssuedDocument.Kind.RESULTS)
+    document.snapshot["transcript"] = transcript
+    document.snapshot["interim"] = student.status == "active"
+    document.save(update_fields=["snapshot"])
+    return document
 
 
 def on_document_approved(request, decided_by):
@@ -281,7 +323,8 @@ def verify(code):
         "kind": document.get_kind_display(),
         "name": snap["name"], "programme": snap["programme"],
         "classification": snap.get("classification", ""),
-        "cgpa": snap["cgpa"] if document.kind == IssuedDocument.Kind.TRANSCRIPT else None,
+        "cgpa": snap["cgpa"] if document.kind in (IssuedDocument.Kind.TRANSCRIPT, IssuedDocument.Kind.RESULTS) else None,
+        "interim": bool(snap.get("interim")),
         "issued_on": snap["issued_on"],
         "code": pretty_code(document.code),
     }

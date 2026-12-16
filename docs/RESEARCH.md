@@ -160,6 +160,7 @@ Requirements come from the sources above, from the typical lifecycle of a studen
 | F19 | Students see resources and assignments only for registered courses; lecturers mark work | `test_learning_documents_support` |
 | F20 | Graduation clearance: configurable items, automatic fees item, certificate refused until cleared, with the missing items named | `test_learning_documents_support` |
 | F21 | Document requests with delivery options, status timeline and courier tracking; issue through the approval chain | `test_learning_documents_support` |
+| F23 | Continuing students can generate an instantly issued, publicly verifiable statement of approved results to date (no approval; employers need proof before graduation); the university can switch it off | `test_learning_documents_support` |
 | F22 | Issued documents carry a code and QR and can be verified publicly; revoked documents are shown as withdrawn; help-desk tickets have a reply deadline and overdue flag | `test_learning_documents_support` |
 
 ### 6.2 Non-functional requirements

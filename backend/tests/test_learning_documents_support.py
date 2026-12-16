@@ -232,3 +232,72 @@ class SupportTests(SISTestCase):
         other = self.make_student("o@uni1.ac.ug", "2026/BSC-CS/0003")
         self.assertEqual(self.api("get", "/api/tickets/", other.user).status_code, 403)
         self.assertEqual(self.api("post", f"/api/me/tickets/{ticket['id']}/reply/", other.user, {"body": "x"}).status_code, 404)
+
+
+class ResultsStatementTests(SISTestCase):
+    """Continuing students get a verifiable statement of approved results at once, with no approval."""
+
+    def setUp(self):
+        """Create a student with one approved result, and one with none."""
+        super().setUp()
+        self.student = self.make_student()
+        offering = self.make_offering("CS101", 4)
+        reg = Registration.objects.create(student=self.student, offering=offering)
+        Result.objects.create(
+            registration=reg, coursework=40, exam=50, total=90, letter="A", points=5, passed=True, status="approved"
+        )
+        self.newcomer = self.make_student("new@uni1.ac.ug", "2026/BSC-CS/0009")
+
+    def _get(self, student=None):
+        """Ask for a statement as a student."""
+        return self.api("post", "/api/me/results-statement/", (student or self.student).user, {})
+
+    def test_issued_at_once_without_approval_or_clearance(self):
+        """No request, approval or clearance is needed; the statement is verifiable at once."""
+        resp = self._get()
+        self.assertEqual(resp.status_code, 201)
+        doc = resp.json()
+        self.assertEqual(doc["kind"], "results")
+        self.assertTrue(doc["snapshot"]["interim"])
+        self.assertEqual(len(doc["snapshot"]["transcript"]["terms"]), 1)
+        from credentials.services import verify
+
+        facts = verify(doc["code"])
+        self.assertTrue(facts["valid"])
+        self.assertEqual(facts["kind"], "Statement of results")
+        self.assertTrue(facts["interim"])
+        self.assertIsNotNone(facts["cgpa"])
+
+    def test_same_day_repeat_returns_the_same_document(self):
+        """Asking again with nothing changed does not create a second code."""
+        first = self._get().json()["code"]
+        self.assertEqual(self._get().json()["code"], first)
+        self.assertEqual(IssuedDocument.objects.filter(kind="results").count(), 1)
+
+    def test_nothing_approved_means_no_statement(self):
+        """A student with no approved results is told so."""
+        resp = self._get(self.newcomer)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json()["code"], "no_results")
+
+    def test_university_can_switch_it_off(self):
+        """The setting turns instant statements off for the whole university."""
+        set_setting("documents.results_statement", False)
+        self.assertEqual(self._get().json()["code"], "disabled")
+
+    def test_revoked_statement_is_shown_as_withdrawn(self):
+        """Revoking changes what the public check says."""
+        from credentials.services import revoke_document, verify
+
+        doc = IssuedDocument.objects.get(code=self._get().json()["code"])
+        revoke_document(doc, "Issued in error", self.registrar)
+        self.assertFalse(verify(doc.code)["valid"])
+
+    def test_requesting_it_through_the_request_form_is_refused(self):
+        """It is self-service, so the approval-request route refuses it with a clear message."""
+        resp = self.api("post", "/api/me/document-requests/", self.student.user, {"kind": "results", "delivery": "download"})
+        self.assertEqual(resp.json()["code"], "self_service")
+
+    def test_staff_cannot_use_the_student_route(self):
+        """Only students have this route."""
+        self.assertEqual(self.api("post", "/api/me/results-statement/", self.registrar, {}).status_code, 403)

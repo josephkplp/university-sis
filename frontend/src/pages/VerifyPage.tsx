@@ -64,7 +64,7 @@ export default function VerifyPage() {
             <Typography>Issued to <b>{r.name}</b></Typography>
             <Typography>{r.programme}</Typography>
             {r.classification && <Typography>Classification: <b>{r.classification}</b></Typography>}
-            {r.cgpa && <Typography>CGPA: <b>{r.cgpa}</b></Typography>}
+            {r.cgpa && <Typography>CGPA: <b>{r.cgpa}</b>{r.interim ? " (results to date; the student is still studying)" : ""}</Typography>}
             <Typography color="text.secondary" sx={{ mt: 1 }}>Issued on {r.issued_on}</Typography>
           </CardContent></Card>
         )}

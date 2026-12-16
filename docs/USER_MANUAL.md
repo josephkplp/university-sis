@@ -560,6 +560,8 @@ Request a transcript, certificate or letter and choose digital, collect or couri
 Every issued document has a code and a QR. Anyone can check it on the public **Verify** page.
 If a request is refused, the message names what is missing, for example *Clearance is outstanding: Library*.
 
+**Still studying? Statement of results for employers.** On **Documents**, press **Get my statement of results** (or **Get a verifiable statement for employers** on the Results page). It lists your approved results to date, is issued at once with no approval or clearance, and carries a code and QR. An employer scans the QR or types the code on the public **Verify** page and sees that it is genuine, with your name, programme and CGPA to date, marked as *results to date*. Asking again the same day gives the same document; new approved results give a new one. If your university switches this off, the button is hidden. A statement is not a transcript or a certificate; those still follow the request steps above.
+
 ![Documents](images/manual/m-documents.png)
 ![Printable document with QR](images/manual/d-print.png)
 ![Public verification](images/manual/d-verify.png)

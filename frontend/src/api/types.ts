@@ -103,7 +103,7 @@ export interface IssuedDoc {
   revoked: boolean; revoked_reason: string;
   snapshot: {
     name: string; student_number: string; programme: string; cgpa: string; classification: string;
-    credits_earned: number; issued_on: string; transcript?: Transcript;
+    credits_earned: number; issued_on: string; transcript?: Transcript; interim?: boolean;
   };
 }
 export interface DocRequest {
@@ -113,7 +113,7 @@ export interface DocRequest {
 }
 export interface VerifyResult {
   valid: boolean; revoked_reason: string; kind: string; name: string; programme: string; classification: string;
-  cgpa: string | null; issued_on: string; code: string;
+  cgpa: string | null; issued_on: string; code: string; interim?: boolean;
 }
 export interface TicketItem {
   id: number; student_number: string; student_name: string; category: string; category_label: string; subject: string;
