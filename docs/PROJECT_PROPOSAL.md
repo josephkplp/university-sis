@@ -8,7 +8,7 @@
 | **Programme** | Bachelor of Science in Computer Science (final year) |
 | **Institution** | Nexus International University |
 | **Supervisor** | Immaculate Namukose |
-| **Date** | _[submission date]_ |
+| **Date** | December 2026 |
 | **Source code** | <https://github.com/josephkplp/university-sis> |
 
 **Declaration.** _I declare that this proposal is my own work, that sources are acknowledged, and that any assistance (including tools) is disclosed as required by the institution. Signed: ________ Date: _________

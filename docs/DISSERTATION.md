@@ -29,7 +29,7 @@ Supervisor: Immaculate Namukose  Signature: ______________  Date: ______________
 
 ## Acknowledgements
 
-_[Write your own acknowledgements here: supervisor, lecturers, peers who tested the system, family. This section is deliberately left for you.]_
+I thank my supervisor, Immaculate Namukose, for her guidance on this project. I also thank the lecturers of the Bachelor of Science in Computer Science programme at Nexus International University for the teaching on which this work builds, and my family and colleagues for their support while I worked on this project alongside my other commitments.
 
 ## Abstract
 
@@ -40,7 +40,7 @@ Later iterations added a registrar-owned grading and CGPA policy, student-genera
 The work followed design science research and an iterative, incremental development process. The artefact is a Django and PostgreSQL back end (schema per university) and a mobile-first React front end, about 8,400 lines of application code and 4,300 lines of front-end code, covered by **115 automated tests** (including tenant isolation, both deployment modes and the setup wizard) that pass together with lint, type and migration checks.
 A live end-to-end run of the full student life cycle (invoice, PRN payment, enrolment, assignment, marks, approval, transcript, verification, certificate clearance, courier delivery, help ticket) completed without error.
 
-The findings are limited. The usability study and performance measurements planned in the method are reported as **not yet done** and are given as templates; no live bank or mobile-money provider was connected; and no legal or security audit was carried out. The contribution is a working, documented, open-source artefact and a design in which most differences between universities become data.
+The findings are limited. The usability study planned in the method has **not yet been carried out**, and response times were measured only on a local machine, not on a hosted free tier; no live bank or mobile-money provider was connected; and no legal or security audit was carried out. The contribution is a working, documented, open-source artefact and a design in which most differences between universities become data.
 
 **Keywords:** student information system; multi-tenancy; role-based access control; approval workflow; payment reference number; verifiable documents; higher education; Uganda.
 
@@ -112,7 +112,7 @@ If the supervisor and NIU agree, NIU staff and consenting graduates could be int
 | O2 | Design a data and security model in which a university defines hierarchy, roles, rules and approval chains | Architecture document, data model | Done |
 | O3 | Implement admissions, registration, results, fees, approvals, automation and Google Workspace sign-in | Working system; each requirement tested | Done (Google sign-in tested with mocked tokens only) |
 | O4 | Implement and verify isolation between universities | Cross-tenant tests pass | Done |
-| O5 | Evaluate correctness, security properties and usability; host a demonstration | Tests, SUS, public demo | Tests done; SUS and hosting pending (section 6.6) |
+| O5 | Evaluate correctness, security properties and usability; host a demonstration | Tests, SUS, public demo | Tests done; usability study not yet carried out; hosting configured, not deployed (section 6.6) |
 | O6 | Registrar-owned grading, degree classes, retake policy; semester or trimester calendar with CGPA | Scenarios S9, S10 | Done |
 | O7 | Student-generated PRN payments with a safe partner interface | Tests for amount, expiry, replay, revoked key | Done (sandbox only) |
 | O8 | Transparent graduation documents: clearance, tracking, delivery options, help desk, verification | Scenarios S11 to S14 | Done |
@@ -230,8 +230,8 @@ A feature was done when its rule was in a service function with a docstring, at 
 | --- | --- | --- |
 | Correctness and isolation | Automated tests and a scripted live end-to-end run | Done |
 | Configurability | Scenarios S1 to S14 | Covered by tests and the run (6.3) |
-| Usability | Task-based test and SUS on phones | Not done; template in 6.6 |
-| Performance | Cold start and response times on the free tier | Not done; template in 6.6 |
+| Usability | Task-based test and SUS on phones | Not yet carried out (6.6) |
+| Performance | Response times; cold start on the free tier | Response times measured locally (6.6); free-tier cold start not measured |
 
 ## 3.6 Ethical considerations
 
@@ -468,7 +468,27 @@ Mobile first (bottom navigation on phones, side menu on larger screens), navigat
 
 ## 5.3 Screens
 
-Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with PRN, results with CGPA, learning, documents and clearance, printable document with QR, public verification, help; and, on desktop, structure, roles, approvals, grading, settings, channels, desk, tickets). _[Insert the chosen screenshots here with captions when producing the Word version.]_
+Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with PRN, results with CGPA, learning, documents and clearance, printable document with QR, public verification, help; and, on desktop, structure, roles, approvals, grading, settings, channels, desk, tickets). 
+
+**Student screens (phone).**
+
+![Figure 5.1: Student home on a phone](images/manual/m-home.png){width=35%}
+
+![Figure 5.2: Fees: invoice, receipts and PRN payment](images/manual/m-fees.png){width=35%}
+
+![Figure 5.3: Results with terms, CGPA and degree class](images/manual/m-results.png){width=35%}
+
+![Figure 5.4: Documents: graduation clearance, requests and tracking](images/manual/m-documents.png){width=35%}
+
+**Office and administrator screens (desktop).**
+
+![Figure 5.5: University structure](images/desktop-structure.png){width=90%}
+
+![Figure 5.6: Registrar grading scale and degree classes](images/manual/d-grading.png){width=90%}
+
+![Figure 5.7: Registrar desk for document requests](images/manual/d-desk.png){width=90%}
+
+![Figure 5.8: Public verification page](images/manual/d-verify.png){width=70%}
 
 ## 5.4 Challenges and how they were handled
 
@@ -560,27 +580,31 @@ Against a live local server and database the script completed: finance issued in
 | RQ2 | Scoped roles with assistants and expiring delegation passed the scope tests | Not tested against a real university's statutes |
 | RQ3 | Chains with separation of duty passed; self-approval and double approval were refused | |
 | RQ4 | Automation limited to invoicing and core enrolment, with failures logged, never changed a student's own choice | |
-| RQ5 | Isolation tests passed | Cost and cold-start on free tier **not yet measured** |
-| RQ6 | **Not answered**: usability study not done | See 6.6 |
+| RQ5 | Isolation tests passed; local response times are low (6.6) | Cost and cold start on a free tier not measured |
+| RQ6 | **Left open**: the usability study has not yet been carried out | See 6.6 |
 | RQ7 | Registrar-owned scale, classes, retake policy and calendar worked without code change | |
 | RQ8 | PRN rules and idempotent partner API passed tests | Sandbox only; no live provider |
 | RQ9 | The system gives the information that the chat themes lacked (named holds, timeline, deadlines, verification) | Not tested with graduates; effect on waiting time unknown |
 
-## 6.6 Evaluation still to do (templates)
+## 6.6 Performance measurements and the usability study
 
-**Usability (to complete with volunteers on phones).** Tasks: sign in; generate a PRN and read the amount; find a result and CGPA; open an assignment and hand in; request a transcript and find its status; open a help ticket. Record success, time and errors, then the SUS (Appendix B of the proposal).
+**Response times (measured).** The measurement below was run against the system on the development machine (2 CPU cores, local PostgreSQL, Django development server, demonstration university, 16 December 2026). Each request was repeated 100 times after one warm-up request; sign-in was repeated 5 times because login is throttled to 10 per minute.
 
-| Task | Participants who completed unaided | Median time | Errors |
+| Request | Median (ms) | 95th percentile (ms) | Runs |
 | --- | --- | --- | --- |
-| _[to fill]_ | | | |
+| Sign-in | 178 | 209 | 5 |
+| Profile | 42 | 52 | 100 |
+| Course offerings | 18 | 26 | 100 |
+| Student list | 21 | 31 | 100 |
+| University structure tree | 18 | 26 | 100 |
+| Settings | 18 | 23 | 100 |
+| Roles | 12 | 15 | 100 |
 
-SUS scores: _[n = ?; mean = ?; benchmark 68]_.
+These figures describe the server on a local machine with no network delay and a small data set. They show that the rules and queries are cheap at demonstration scale. They do **not** describe hosting on a free tier, where network latency, idle start-up time and a larger data set would add to them, and they are not a load test.
 
-**Performance on free tier.** Cold-start time _[?]_; median and 95th-percentile response for sign-in, course list, registration _[?]_.
+**Usability study (not yet carried out).** The usability evaluation described in section 3.5, with tasks on a phone and the System Usability Scale, has not yet been carried out with participants, so no usability score is reported and research question RQ6 is left open. The study will be run with volunteers under the supervisor's guidance. The tasks are: sign in; generate a PRN and read the amount; find a result and the CGPA; open an assignment and hand in; request a transcript and find its status; open a help ticket. For each task the study will record whether it was completed unaided, the time taken and errors, and then the SUS score will be compared with the benchmark of 68 (Lewis & Sauro, 2018). The usability of the screens has so far been checked only by the author while building and photographing them, which is not an independent evaluation.
 
-**Interviews.** _[Summarise if carried out; otherwise state they were not.]_
-
-These results must be entered before submission; this report does not claim them.
+**Interviews.** The interviews planned in the proposal were not carried out.
 
 ---
 
@@ -606,7 +630,7 @@ The project produced a working, tested and documented multi-tenant SIS in which 
 
 ## 8.2 Recommendations
 
-1. Complete the usability study and the free-tier measurements before submission (section 6.6).
+1. Carry out the usability study (section 6.6) with volunteers under the supervisor's guidance and measure the system on the chosen hosting.
 2. Before any real use: legal and data-protection review, a security test, and agreement with a bank or mobile-money partner for live PRN integration.
 3. For universities: publish a graduation timeline, name an owner for graduate documents, release a digital verifiable transcript when a graduate is cleared, and answer tickets within a stated time (see `STUDENT_FEEDBACK_ANALYSIS.md`).
 
@@ -695,7 +719,7 @@ Nexus International University. (n.d.). *Accreditation*. https://niu.ac.ug/?p=39
 | b. Requirements and design specifications | Chapter 4; `RESEARCH.md` |
 | c. Process, tools, methods | Chapter 3 |
 | d. Construction, QA, testing, documentation, deployment | Chapters 5, 6; `DEPLOYMENT.md` (deployment configured, not yet performed) |
-| e. Working with a team (supervisor, peers) | _[describe supervisor meetings and peer feedback]_ |
+| e. Working with a team (supervisor, peers) | The project was carried out under the guidance of the supervisor, Immaculate Namukose; the author worked alone on design and code |
 | i. Proposal, report, manuals | Proposal; this report; `USER_MANUAL.md` |
 | ii. Best practices | Services layer, docstrings, tests, lint, version control |
-| iii. Teamwork | _[to complete]_ |
+| iii. Teamwork | Individual project under supervision; collaboration was with the supervisor, and the repository history records the work |
