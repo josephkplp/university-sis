@@ -10,7 +10,7 @@
 | Supervisor | Immaculate Namukose |
 | Institution | Nexus International University |
 | Case context | Nexus International University, Kampala (public information only; see section 1.2) |
-| Date | _[month and year of submission]_ |
+| Date | 17 December 2026 |
 | Source code | https://github.com/josephkplp/university-sis |
 
 ---
@@ -19,7 +19,7 @@
 
 I declare that this report is my own work and that it has not been submitted to any other institution for an award. Where I have used the work of others it is acknowledged in the text and in the references.
 
-Signature: ______________________  Date: ______________
+Signature: ______________________  Date: 17 December 2026
 
 ## Approval
 
