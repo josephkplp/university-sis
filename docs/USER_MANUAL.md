@@ -527,6 +527,8 @@ The university can change all of these.
 
 ## 15. New features
 
+**Your own home page.** After sign-in, everyone lands on a home page made for their work: students see CGPA, credits, fees owed, work to hand in and clearance; lecturers see their courses and marks; the registry, finance, admissions and administrators each see their own counts and shortcuts. Only shortcuts you have permission for appear.
+
 ### 15.1 Paying with a PRN (student)
 
 1. Open **Fees**. Choose an invoice and press **Generate PRN**. Leave the amount empty to pay the whole balance, or type a smaller amount to pay part.
