@@ -31,7 +31,7 @@ Supervisor: Immaculate Namukose  Signature: ______________  Date: ______________
 
 I thank my supervisor, Immaculate Namukose, for her guidance on this project. I also thank the lecturers of the Bachelor of Science in Computer Science programme at Nexus International University for the teaching on which this work builds.
 
-I am grateful to my wife, Ritah Kasande, and my mother, Rose Nakyewa, for their support and patience while I worked on this project alongside my other commitments. I thank my fellow software developer, Edward Masembe, and also Frank Kalungi and Anthony Kibirige, for their encouragement and help.
+I am grateful to my wife, Ritah Kasande, and my mother, Rose Nakyewa, for their support and patience while I worked on this project alongside my other commitments. I thank my fellow software developers, Edward Masembe, Frank Kalungi and Anthony Kibirige, for their encouragement and help.
 
 ## Abstract
 
