@@ -1,25 +1,66 @@
-"""Measure response times of the local API: median and 95th percentile per endpoint.
+"""Measure response times of a running local API.
 
-Run against a local development server (Django runserver, PostgreSQL, same machine).
-Login is measured with a handful of repeats only, because of the 10 per minute throttle.
+Usage (server started with ``ALLOW_TENANT_HEADER=1``, demonstration data loaded)::
+
+    python scripts/measure_response_times.py
+
+Prints a markdown table with the median and 95th percentile per request.
+Sign-in is repeated only a few times because login is throttled.
 """
-import json, statistics, time, urllib.request
-BASE="http://localhost:8000/api"; H={"X-University":"demo","Content-Type":"application/json"}
+
+import json
+import statistics
+import time
+import urllib.request
+
+BASE = "http://localhost:8000/api"
+HEADERS = {"X-University": "demo", "Content-Type": "application/json"}
+
+
 def call(method, path, body=None, token=None):
-    h=dict(H); 
-    if token: h["Authorization"]="Bearer "+token
-    req=urllib.request.Request(BASE+path, data=json.dumps(body).encode() if body else None, headers=h, method=method)
-    t=time.perf_counter()
-    with urllib.request.urlopen(req) as r: data=r.read()
-    return (time.perf_counter()-t)*1000, json.loads(data)
-def pct(v,p): v=sorted(v); return v[min(len(v)-1,int(round(p/100*(len(v)-1))))]
-out={}
-login=[]
-for i in range(5):
-    ms,d=call("POST","/auth/login/",{"email":"admin@demo.edu","password":"Demo@12345"}); login.append(ms)
-tok=d["access"]; out["Sign-in (5 runs)"]=login
-for name,path in [("Profile","/me/"),("Course offerings","/offerings/"),("Student list","/students/"),("Org tree","/org-units/tree/"),("Settings","/settings/"),("Roles","/roles/")]:
-    call("GET",path,token=tok)  # warm-up
-    out[name+" (100 runs)"]=[call("GET",path,token=tok)[0] for _ in range(100)]
-print("| Request | Median (ms) | 95th percentile (ms) | Runs |\n| --- | --- | --- | --- |")
-for k,v in out.items(): print(f"| {k.split(' (')[0]} | {statistics.median(v):.0f} | {pct(v,95):.0f} | {len(v)} |")
+    """Send one request and return ``(milliseconds, parsed JSON)``."""
+    headers = dict(HEADERS)
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    data = json.dumps(body).encode() if body else None
+    request = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
+    started = time.perf_counter()
+    with urllib.request.urlopen(request) as response:
+        payload = response.read()
+    return (time.perf_counter() - started) * 1000, json.loads(payload)
+
+
+def percentile(values, p):
+    """Return the p-th percentile (nearest rank) of ``values``."""
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, round(p / 100 * (len(ordered) - 1)))]
+
+
+def main():
+    """Run the measurements and print the table."""
+    credentials = {"email": "admin@demo.edu", "password": "Demo@12345"}
+    results = {}
+    logins = []
+    for _ in range(5):
+        elapsed, data = call("POST", "/auth/login/", credentials)
+        logins.append(elapsed)
+    token = data["access"]
+    results["Sign-in"] = logins
+    for name, path in [
+        ("Profile", "/me/"),
+        ("Course offerings", "/offerings/"),
+        ("Student list", "/students/"),
+        ("University structure tree", "/org-units/tree/"),
+        ("Settings", "/settings/"),
+        ("Roles", "/roles/"),
+    ]:
+        call("GET", path, token=token)  # warm-up
+        results[name] = [call("GET", path, token=token)[0] for _ in range(100)]
+    print("| Request | Median (ms) | 95th percentile (ms) | Runs |")
+    print("| --- | --- | --- | --- |")
+    for name, values in results.items():
+        print(f"| {name} | {statistics.median(values):.0f} | {percentile(values, 95):.0f} | {len(values)} |")
+
+
+if __name__ == "__main__":
+    main()
