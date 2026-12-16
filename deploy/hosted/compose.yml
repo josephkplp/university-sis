@@ -1,0 +1,85 @@
+# HOSTED: the University SIS team runs one installation for many universities.
+# Each university reaches it at its own domain (e.g. sis.niu.ac.ug); the team
+# uses the Platform Console at its own address (PLATFORM_DOMAINS).
+#
+#   cp .env.example .env      # then edit it
+#   docker compose up -d --build
+#
+# Guide: docs/HOSTED.md
+name: sis-hosted
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: sis
+      POSTGRES_USER: sis
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sis -d sis"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: ../../backend
+    image: sis-api:local
+    environment:
+      DEPLOYMENT_MODE: hosted
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env}
+      # Universities' domains are added at run time, so any host is accepted here;
+      # the API still only answers for addresses that belong to a university or the platform.
+      DJANGO_ALLOWED_HOSTS: "*"
+      DB_HOST: db
+      DB_NAME: sis
+      DB_USER: sis
+      DB_PASSWORD: ${DB_PASSWORD}
+      PLATFORM_DOMAINS: ${PLATFORM_DOMAINS:-console.localhost}
+      PLATFORM_CNAME_TARGET: ${PLATFORM_CNAME_TARGET:-}
+      PLATFORM_PUBLIC_IPS: ${PLATFORM_PUBLIC_IPS:-}
+      PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:-}
+      PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:-}
+      SEED_EXAMPLES: ${SEED_EXAMPLES:-}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      PAYMENTS_SANDBOX: ${PAYMENTS_SANDBOX:-}
+      APP_VERSION: ${APP_VERSION:-local}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-3}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: ../../frontend
+    image: sis-web:local
+    environment:
+      API_URL: /api
+      TENANT_MODE: domain
+      PAYMENTS_SANDBOX: ${PAYMENTS_SANDBOX:-0}
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2-alpine
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      TLS_MODE: ${TLS_MODE:-off}
+    volumes:
+      - ../Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+      - web
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

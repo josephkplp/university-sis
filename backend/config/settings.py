@@ -64,6 +64,7 @@ TENANT_APPS = [
     "learning",
     "credentials",
     "support",
+    "onboarding",
 ]
 
 INSTALLED_APPS = list(SHARED_APPS) + [a for a in TENANT_APPS if a not in SHARED_APPS]
@@ -119,7 +120,7 @@ DATABASES = {
 }
 # Hosted databases (Neon, Render, ...) usually give one connection string.
 if os.environ.get("DATABASE_URL"):
-    from urllib.parse import unquote, urlparse
+    from urllib.parse import parse_qs, unquote, urlparse
 
     _url = urlparse(os.environ["DATABASE_URL"])
     DATABASES["default"].update(
@@ -128,7 +129,8 @@ if os.environ.get("DATABASE_URL"):
         PASSWORD=unquote(_url.password or ""),
         HOST=_url.hostname,
         PORT=str(_url.port or 5432),
-        OPTIONS={"sslmode": "require"},
+        # Managed databases need TLS; a database on the same server (compose) may not offer it.
+        OPTIONS={"sslmode": parse_qs(_url.query).get("sslmode", ["require"])[0]},
     )
 
 DATABASE_ROUTERS = ("django_tenants.routers.TenantSyncRouter",)
@@ -152,6 +154,26 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # When true, the ``X-University`` header selects the university (see
 # ``config.middleware``). Leave off when every university has its own domain.
 ALLOW_TENANT_HEADER = os.environ.get("ALLOW_TENANT_HEADER", "0") == "1"
+
+# --- Deployment mode --------------------------------------------------------
+# hosted : the University SIS team runs one installation for many universities;
+#          each university reaches it at its own domain (e.g. sis.niu.ac.ug).
+# onprem : a university runs its own installation for itself only. Any address
+#          that reaches the server opens that university (or the first-run
+#          install screen while no university exists yet).
+DEPLOYMENT_MODE = os.environ.get("DEPLOYMENT_MODE", "hosted").strip().lower()
+if DEPLOYMENT_MODE not in {"hosted", "onprem"}:
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured("DEPLOYMENT_MODE must be 'hosted' or 'onprem'.")
+# Hostnames of the platform itself (Platform Console, Django admin, health checks).
+PLATFORM_DOMAINS = [d.strip().lower() for d in os.environ.get("PLATFORM_DOMAINS", "").split(",") if d.strip()]
+# Hosted mode: the name universities point their domain at with a CNAME record,
+# and (optionally) the server's public IP addresses for an A record.
+PLATFORM_CNAME_TARGET = os.environ.get("PLATFORM_CNAME_TARGET", "").strip().lower()
+PLATFORM_PUBLIC_IPS = [ip.strip() for ip in os.environ.get("PLATFORM_PUBLIC_IPS", "").split(",") if ip.strip()]
+# Shown in the Platform Console and /health/ so operators know what is running.
+APP_VERSION = os.environ.get("APP_VERSION", "dev")
 CORS_ALLOWED_ORIGINS = [o for o in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",") if o]
 CORS_ALLOW_HEADERS = [
     "accept", "authorization", "content-type", "origin", "x-requested-with", "x-university",

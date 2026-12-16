@@ -23,8 +23,16 @@ services:
         sync: false
       - key: ALLOW_TENANT_HEADER
         value: "1"
+      - key: DEPLOYMENT_MODE
+        value: hosted
       - key: SEED_DEMO
         value: "1"
+      - key: SEED_EXAMPLES
+        value: "niu:niu"     # the NIU example, key "niu"
+      - key: PLATFORM_ADMIN_EMAIL
+        sync: false          # Platform Console operator (key "platform"), optional
+      - key: PLATFORM_ADMIN_PASSWORD
+        sync: false
       - key: CORS_ALLOWED_ORIGINS
         sync: false          # e.g. https://josephkplp.github.io
       - key: GOOGLE_OAUTH_CLIENT_ID

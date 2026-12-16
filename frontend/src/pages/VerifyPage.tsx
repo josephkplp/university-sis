@@ -6,13 +6,17 @@ import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { API_URL } from "../api/api";
 import type { VerifyResult } from "../api/types";
+import { config } from "../lib/config";
 
 type Outcome = { result: VerifyResult } | { error: string } | null;
 
 /** Ask the API about ``code`` for the university named in the link (the QR code carries it). */
 async function check(code: string, university: string): Promise<Outcome> {
   try {
-    const resp = await fetch(`${API_URL}/verify/${encodeURIComponent(code)}/`, { headers: { "X-University": university } });
+    const resp = await fetch(`${API_URL}/verify/${encodeURIComponent(code)}/`, {
+      // With one shared API address the link names the university; on its own domain no key is needed.
+      headers: config.tenantMode === "key" ? { "X-University": university } : {},
+    });
     const body = await resp.json();
     if (!resp.ok) return { error: body.detail ?? "This code could not be checked." };
     return { result: body as VerifyResult };
@@ -24,7 +28,7 @@ async function check(code: string, university: string): Promise<Outcome> {
 export default function VerifyPage() {
   const params = useParams();
   const [query] = useSearchParams();
-  const university = query.get("u") ?? import.meta.env.VITE_DEFAULT_UNIVERSITY ?? "demo";
+  const university = query.get("u") ?? config.defaultUniversity;
   const [code, setCode] = useState(params.code ?? "");
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [busy, setBusy] = useState(false);

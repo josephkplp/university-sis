@@ -1,5 +1,5 @@
 /** Home: a short summary that depends on who is signed in. */
-import { Box, Button, Card, CardContent, Chip, List, ListItem, ListItemText, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Card, CardContent, Chip, List, ListItem, ListItemText, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { useInboxQuery, useMyInvoicesQuery, useMyRegistrationsQuery, useNoticesQuery } from "../api/api";
 import type { Profile } from "../api/types";
@@ -34,6 +34,13 @@ export default function HomePage({ profile }: { profile: Profile }) {
         ))}
         {profile.is_student && <Chip color="secondary" variant="outlined" label="Student" />}
       </Stack>
+
+      {can(profile, "settings.manage") && profile.setup_complete === false && (
+        <Alert severity="warning" sx={{ mb: 3 }}
+          action={<Button color="inherit" component={RouterLink} to="/setup">Continue setup</Button>}>
+          Your university's setup is not finished yet. A few questions decide how the system works for you.
+        </Alert>
+      )}
 
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mb: 4 }}>
         {profile.is_student && <Stat label="Courses registered" value={regs?.filter((r) => r.status === "registered").length ?? 0} to="/courses" />}

@@ -4,14 +4,16 @@
  */
 import { createApi, fetchBaseQuery, type BaseQueryFn } from "@reduxjs/toolkit/query/react";
 import { signedOut, tokenRefreshed } from "../app/authSlice";
+import { config } from "../lib/config";
 import type {
-  ApprovalRequest, AssignmentItem, AssignmentRow, Channel, ClearanceInfo, DegreeClass, DocRequest, Flow,
+  ApprovalRequest, AssignmentItem, DnsCheck, Onboarded, Operator, PlatformOverview, PlatformUniversity, SetupState,
+  SiteInfo, AssignmentRow, Channel, ClearanceInfo, DegreeClass, DocRequest, Flow,
   GradeBand, IssuedDoc, Invoice, LogRow, MyStudent, Notice, Offering, OrgLevel, OrgUnit, Paged, Payment,
   PermissionInfo, Profile, Programme, Reference, RegistrationRow, Resource, ResultRow, Role, Rule, Semester,
   SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock,
 } from "./types";
 
-export const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000/api";
+export const API_URL: string = config.apiUrl;
 
 interface AuthShape {
   auth: { access: string | null; refresh: string | null; university: string };
@@ -22,7 +24,8 @@ const rawQuery = fetchBaseQuery({
   prepareHeaders: (headers, { getState }) => {
     const { access, university } = (getState() as AuthShape).auth;
     if (access) headers.set("Authorization", `Bearer ${access}`);
-    headers.set("X-University", university);
+    // On a university's own domain the address picks the university; the key is only for shared addresses.
+    if (config.tenantMode === "key") headers.set("X-University", university);
     return headers;
   },
 });
@@ -56,8 +59,48 @@ export const api = createApi({
   reducerPath: "api",
   baseQuery,
   tagTypes: ["Me", "Structure", "Roles", "Settings", "Flows", "Rules", "Approvals", "Students",
-    "Courses", "Fees", "Results", "Notices", "Grading", "Learning", "Documents", "Tickets", "Channels"],
+    "Courses", "Fees", "Results", "Notices", "Grading", "Learning", "Documents", "Tickets", "Channels",
+    "Setup", "Platform"],
   endpoints: (b) => ({
+    // What this address is (university, Platform Console or install screen). The
+    // argument is the university key, so changing the key asks again.
+    site: b.query<SiteInfo, string>({ query: () => "/site/" }),
+    install: b.mutation<{ university: string; admin_email: string }, Body>({ query: (body) => post("/install/", body) }),
+
+    // First-run setup wizard
+    setup: b.query<SetupState, void>({ query: () => "/setup/", providesTags: ["Setup"] }),
+    saveSetupStep: b.mutation<SetupState, { key: string; answers: Record<string, unknown> }>({
+      query: ({ key, answers }) => post(`/setup/steps/${key}/`, { answers }),
+      invalidatesTags: ["Setup", "Me", "Settings", "Structure", "Flows", "Grading"],
+    }),
+    finishSetup: b.mutation<SetupState, void>({ query: () => post("/setup/finish/"), invalidatesTags: ["Setup", "Me"] }),
+    reopenSetup: b.mutation<SetupState, void>({ query: () => post("/setup/reopen/"), invalidatesTags: ["Setup", "Me"] }),
+    setupDns: b.query<DnsCheck[], void>({ query: () => "/setup/dns/" }),
+
+    // Platform Console (University SIS team)
+    operatorLogin: b.mutation<{ access: string; refresh: string; user: Operator }, { email: string; password: string }>({
+      query: (body) => post("/auth/login/", body),
+    }),
+    operatorMe: b.query<Operator, void>({ query: () => "/me/" }),
+    platformOverview: b.query<PlatformOverview, void>({ query: () => "/platform/overview/", providesTags: ["Platform"] }),
+    platformUniversities: b.query<PlatformUniversity[], void>({
+      query: () => "/platform/universities/", providesTags: ["Platform"],
+    }),
+    onboardUniversity: b.mutation<Onboarded, Body>({
+      query: (body) => post("/platform/universities/", body), invalidatesTags: ["Platform"],
+    }),
+    updateUniversity: b.mutation<PlatformUniversity, { id: number } & Body>({
+      query: ({ id, ...body }) => ({ url: `/platform/universities/${id}/`, method: "PATCH", body }),
+      invalidatesTags: ["Platform"],
+    }),
+    addDomain: b.mutation<PlatformUniversity, { id: number; domain: string; make_primary: boolean }>({
+      query: ({ id, ...body }) => post(`/platform/universities/${id}/domains/`, body), invalidatesTags: ["Platform"],
+    }),
+    removeDomain: b.mutation<PlatformUniversity, number>({
+      query: (id) => ({ url: `/platform/domains/${id}/`, method: "DELETE" }), invalidatesTags: ["Platform"],
+    }),
+    checkDomain: b.query<DnsCheck, number>({ query: (id) => `/platform/domains/${id}/check/` }),
+
     login: b.mutation<
       { access: string; refresh: string; user: Profile },
       { email: string; password: string }
@@ -288,6 +331,11 @@ export const api = createApi({
 });
 
 export const {
+  useSiteQuery, useInstallMutation,
+  useSetupQuery, useSaveSetupStepMutation, useFinishSetupMutation, useReopenSetupMutation, useSetupDnsQuery,
+  useOperatorLoginMutation, useOperatorMeQuery, usePlatformOverviewQuery, usePlatformUniversitiesQuery,
+  useOnboardUniversityMutation, useUpdateUniversityMutation, useAddDomainMutation, useRemoveDomainMutation,
+  useLazyCheckDomainQuery,
   useLoginMutation, useGoogleLoginMutation, useMeQuery, useChangePasswordMutation,
   useOrgLevelsQuery, useAddLevelMutation, useOrgTreeQuery, useOrgUnitsQuery, useAddUnitMutation,
   useProgrammesQuery, useAddProgrammeMutation, useSemestersQuery,

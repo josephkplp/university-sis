@@ -51,3 +51,22 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  docker:
+    # The images and compose bundles used for hosted and on-premise installations.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the API image
+        run: docker build -t sis-api:ci backend
+      - name: Build the web image
+        run: docker build -t sis-web:ci frontend
+      - name: Check the compose bundles
+        run: |
+          docker compose -f compose.yml config -q
+          for bundle in hosted onprem; do
+            cp deploy/$bundle/.env.example deploy/$bundle/.env
+            docker compose -f deploy/$bundle/compose.yml --env-file deploy/$bundle/.env config -q
+          done
+      - name: Check the Caddyfile
+        run: docker run --rm -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile

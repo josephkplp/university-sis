@@ -1,0 +1,321 @@
+"""Platform-level API: what this address is, on-premise install, and the Platform Console.
+
+* ``GET /api/site/`` (anyone) tells the web app which face to show: a
+  university's sign-in, the Platform Console, or the on-premise install screen.
+* ``POST /api/install/`` creates an on-premise installation's university.
+* ``/api/platform/...`` is the Platform Console for the University SIS team:
+  onboard universities, manage their addresses, check DNS, pause or resume them.
+  It answers only on the platform's own address and only to platform operators.
+"""
+
+from django.conf import settings
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.shortcuts import get_object_or_404
+from django_tenants.utils import get_public_schema_name, schema_context
+from rest_framework import serializers
+from rest_framework.permissions import AllowAny, BasePermission
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from accounts.authentication import issue_tokens
+from accounts.models import User
+from accounts.serializers import LoginSerializer
+
+from . import services
+from .examples import EXAMPLES
+from .models import Domain, University
+
+PRODUCT = "University SIS"
+
+
+def _on_public():
+    """Return True when the request is being served from the public (platform) schema."""
+    return connection.schema_name == get_public_schema_name()
+
+
+# --- What is this address? ----------------------------------------------------
+
+
+class SiteView(APIView):
+    """``GET /api/site/`` - the face the web app should show at this address."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        """Describe the platform, the install screen, or the university served here."""
+        base = {"product": PRODUCT, "mode": settings.DEPLOYMENT_MODE, "version": settings.APP_VERSION}
+        if _on_public():
+            return Response({**base, "scope": "install" if services.needs_install() else "platform"})
+        tenant = connection.tenant
+        client_id = tenant.google_client_id or settings.GOOGLE_OAUTH_CLIENT_ID
+        body = {
+            **base, "scope": "university", "name": tenant.name, "short_name": tenant.short_name,
+            "google": {"enabled": bool(tenant.google_workspace_domain and client_id), "client_id": client_id,
+                       "domain": tenant.google_workspace_domain},
+        }
+        example = EXAMPLES.get(tenant.schema_name)
+        if tenant.is_example and example:
+            body["example"] = {"password": example["password"], "accounts": example["accounts"]}
+        return Response(body)
+
+
+# --- On-premise first run -----------------------------------------------------
+
+
+class InstallSerializer(serializers.Serializer):
+    """What the on-premise install screen asks."""
+
+    setup_code = serializers.CharField(max_length=40)
+    name = serializers.CharField(max_length=200)
+    short_name = serializers.CharField(max_length=30)
+    domain = serializers.CharField(max_length=253, required=False, allow_blank=True)
+    admin_email = serializers.EmailField()
+    admin_password = serializers.CharField(max_length=128, write_only=True)
+    admin_first_name = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    admin_last_name = serializers.CharField(max_length=100, required=False, allow_blank=True)
+
+
+class InstallView(APIView):
+    """``POST /api/install/`` - create this installation's university (works once)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    def post(self, request):
+        """Check the setup code, create the university and its administrator."""
+        data = InstallSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        values = dict(data.validated_data)
+        values["domain"] = values.get("domain") or request.get_host().split(":")[0]
+        university, admin = services.install(**values)
+        return Response({"university": university.name, "admin_email": admin.email}, status=201)
+
+
+# --- Platform Console ---------------------------------------------------------
+
+
+class IsOperator(BasePermission):
+    """Platform operators: staff accounts of the public schema, on the platform's own address."""
+
+    def has_permission(self, request, view):
+        """Allow signed-in staff users while the public schema is active."""
+        user = request.user
+        return bool(_on_public() and user and user.is_authenticated and user.is_staff and user.is_active)
+
+
+def _operator(user):
+    """Return the identity payload for a platform operator."""
+    return {"id": user.id, "email": user.email, "full_name": user.full_name, "operator": True}
+
+
+class OperatorLoginView(APIView):
+    """``POST /api/auth/login/`` on the platform address - operators only."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    def post(self, request):
+        """Exchange an operator's email and password for tokens bound to the platform."""
+        data = LoginSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        user = User.objects.filter(email__iexact=data.validated_data["email"], is_active=True, is_staff=True).first()
+        if user is None or not user.check_password(data.validated_data["password"]):
+            return Response({"detail": "Invalid email or password."}, status=401)
+        return Response({**issue_tokens(user), "user": _operator(user)})
+
+
+class OperatorMeView(APIView):
+    """``GET /api/me/`` on the platform address."""
+
+    permission_classes = [IsOperator]
+
+    def get(self, request):
+        """Return the signed-in operator."""
+        return Response(_operator(request.user))
+
+
+def _university(university, detail=False):
+    """Serialise a university for the console, with its setup progress and size."""
+    from onboarding.models import SetupState
+    from onboarding.steps import STEPS
+
+    with schema_context(university.schema_name):
+        from academics.models import Student
+
+        state = SetupState.objects.first()
+        users = User.objects.count()
+        students = Student.objects.count()
+    row = {
+        "id": university.id, "name": university.name, "short_name": university.short_name,
+        "schema_name": university.schema_name, "is_active": university.is_active,
+        "is_example": university.is_example, "created_on": university.created_on,
+        "google_workspace_domain": university.google_workspace_domain,
+        "domains": [
+            {"id": d.id, "domain": d.domain, "is_primary": d.is_primary}
+            for d in university.domains.order_by("-is_primary", "domain")
+        ],
+        "setup": {
+            "complete": bool(state and state.completed_at), "done": len(state.done) if state else 0,
+            "total": len(STEPS),
+        },
+        "people": {"users": users, "students": students},
+    }
+    if detail:
+        row["dns"] = [services.dns_instructions(d["domain"]) for d in row["domains"] if services.needs_dns(d["domain"])]
+    return row
+
+
+def _universities():
+    """Every university (the public tenant excluded)."""
+    return University.objects.exclude(schema_name=get_public_schema_name()).order_by("name")
+
+
+class OverviewView(APIView):
+    """``GET /api/platform/overview/`` - how the installation is doing."""
+
+    permission_classes = [IsOperator]
+
+    def get(self, request):
+        """Return counts, mode, version, and whether the platform database is up to date."""
+        executor = MigrationExecutor(connection)
+        pending = executor.migration_plan(executor.loader.graph.leaf_nodes())
+        universities = _universities()
+        return Response({
+            "product": PRODUCT, "mode": settings.DEPLOYMENT_MODE, "version": settings.APP_VERSION,
+            "universities": universities.count(), "active": universities.filter(is_active=True).count(),
+            "suspended": universities.filter(is_active=False).count(),
+            "database": "up to date" if not pending else f"{len(pending)} migrations waiting",
+            "cname_target": settings.PLATFORM_CNAME_TARGET, "public_ips": settings.PLATFORM_PUBLIC_IPS,
+            "platform_domains": list(
+                Domain.objects.filter(tenant__schema_name=get_public_schema_name()).values_list("domain", flat=True)
+            ),
+        })
+
+
+class OnboardSerializer(serializers.Serializer):
+    """What the console asks to onboard a university."""
+
+    name = serializers.CharField(max_length=200)
+    short_name = serializers.CharField(max_length=30)
+    domain = serializers.CharField(max_length=253)
+    admin_email = serializers.EmailField()
+    admin_first_name = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    admin_last_name = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    google_workspace_domain = serializers.CharField(max_length=253, required=False, allow_blank=True)
+
+
+class UniversitiesView(APIView):
+    """``GET/POST /api/platform/universities/`` - list, or onboard a new university."""
+
+    permission_classes = [IsOperator]
+
+    def get(self, request):
+        """List every university."""
+        return Response([_university(u) for u in _universities()])
+
+    def post(self, request):
+        """Create the university, its first administrator, and say what DNS record to add."""
+        data = OnboardSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        values = data.validated_data
+        schema = base = services.schema_from_name(values["short_name"])
+        n = 2
+        while University.objects.filter(schema_name=schema).exists():
+            schema, n = f"{base}{n}", n + 1
+        google = values.get("google_workspace_domain") or ""
+        university, admin, password = services.provision_university(
+            name=values["name"].strip(), short_name=values["short_name"].strip(), schema_name=schema,
+            domain=values["domain"], admin_email=values["admin_email"],
+            admin_first_name=values.get("admin_first_name", ""), admin_last_name=values.get("admin_last_name", ""),
+            google_workspace_domain=services.clean_domain(google) if google else "",
+            admin_password=None, always_password=True,
+        )
+        return Response({
+            "university": _university(university, detail=True),
+            "admin": {"email": admin.email, "one_time_password": password},
+        }, status=201)
+
+
+class UniversityView(APIView):
+    """``GET/PATCH /api/platform/universities/<id>/`` - one university; pause or resume it."""
+
+    permission_classes = [IsOperator]
+
+    def get(self, request, pk):
+        """Return the university with its DNS records."""
+        return Response(_university(get_object_or_404(_universities(), pk=pk), detail=True))
+
+    def patch(self, request, pk):
+        """Change the name, short name, Google domain or active status."""
+        university = get_object_or_404(_universities(), pk=pk)
+        if "is_active" in request.data:
+            services.set_active(university, bool(request.data["is_active"]))
+        changed = []
+        for key in ("name", "short_name"):
+            if key in request.data and str(request.data[key]).strip():
+                setattr(university, key, str(request.data[key]).strip()[:200 if key == "name" else 30])
+                changed.append(key)
+        if "google_workspace_domain" in request.data:
+            google = request.data["google_workspace_domain"] or ""
+            university.google_workspace_domain = services.clean_domain(google) if google else ""
+            changed.append("google_workspace_domain")
+        if changed:
+            university.save(update_fields=changed)
+        return Response(_university(university, detail=True))
+
+
+class DomainsView(APIView):
+    """``POST /api/platform/universities/<id>/domains/`` - add an address."""
+
+    permission_classes = [IsOperator]
+
+    def post(self, request, pk):
+        """Route a new domain to the university."""
+        university = get_object_or_404(_universities(), pk=pk)
+        services.add_domain(university, request.data.get("domain", ""), bool(request.data.get("make_primary")))
+        return Response(_university(university, detail=True), status=201)
+
+
+class DomainView(APIView):
+    """``DELETE /api/platform/domains/<id>/`` - remove an address; ``GET .../check/`` - check its DNS."""
+
+    permission_classes = [IsOperator]
+    check = False
+
+    def get(self, request, pk):
+        """Check whether the domain already points at this installation."""
+        domain = get_object_or_404(Domain.objects.exclude(tenant__schema_name=get_public_schema_name()), pk=pk)
+        return Response({"domain": domain.domain, **services.check_domain(domain.domain)})
+
+    def delete(self, request, pk):
+        """Remove the domain (a university keeps at least one)."""
+        domain = get_object_or_404(Domain.objects.exclude(tenant__schema_name=get_public_schema_name()), pk=pk)
+        university = domain.tenant
+        services.remove_domain(domain)
+        return Response(_university(university, detail=True))
+
+
+# --- Internal ---------------------------------------------------------------
+
+
+class TlsAllowedView(APIView):
+    """``GET /internal/tls-allowed/?domain=...`` - say whether the web server may get a certificate.
+
+    Caddy asks this before requesting a certificate on demand, so certificates are
+    only issued for addresses that belong to a university or to the platform.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        """Answer 200 for a known domain, 404 otherwise."""
+        known = Domain.objects.filter(domain=(request.query_params.get("domain") or "").lower()).exists()
+        return Response({"allowed": known}, status=200 if known else 404)

@@ -1,16 +1,27 @@
-/** Routes. Screens a person has no permission for are not routed at all. */
-import { Box, CircularProgress } from "@mui/material";
+/**
+ * The web app has three faces, chosen by asking the server what this address is
+ * (`/api/site/`): a university (sign-in and the system itself), the Platform
+ * Console of the University SIS team, or the first-run install screen of a new
+ * on-premise installation. Screens a person has no permission for are not routed.
+ */
+import { Box, CircularProgress, Typography } from "@mui/material";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { useMeQuery } from "./api/api";
+import { useMeQuery, useSiteQuery } from "./api/api";
+import type { SiteInfo } from "./api/types";
 import { useAppSelector } from "./app/hooks";
 import { Layout } from "./components/Layout";
+import { config } from "./lib/config";
 import { can, canAny } from "./lib/permissions";
+import ChangePasswordPage from "./pages/ChangePasswordPage";
 import ChannelsPage from "./pages/ChannelsPage";
+import ConsoleApp from "./pages/console/ConsoleApp";
 import DeskPage from "./pages/DeskPage";
 import DocumentsPage from "./pages/DocumentsPage";
 import GradingPage from "./pages/GradingPage";
 import { HelpPage, TicketsPage } from "./pages/HelpPage";
+import InstallPage from "./pages/InstallPage";
 import LearnPage from "./pages/LearnPage";
+import SetupPage, { setupPostponed } from "./pages/SetupPage";
 import TeachingPage from "./pages/TeachingPage";
 import VerifyPage from "./pages/VerifyPage";
 import AutomationPage from "./pages/AutomationPage";
@@ -29,7 +40,36 @@ import SettingsPage from "./pages/SettingsPage";
 import StructurePage from "./pages/StructurePage";
 import StudentsPage from "./pages/StudentsPage";
 
+const Spinner = () => <Box sx={{ display: "grid", placeItems: "center", minHeight: "100vh" }}><CircularProgress /></Box>;
+
 export default function App() {
+  const university = useAppSelector((s) => s.auth.university);
+  const site = useSiteQuery(config.tenantMode === "key" ? university : "");
+  if (site.isLoading) return <Spinner />;
+  const problem = site.error as { status?: number; data?: { code?: string; detail?: string } } | undefined;
+  if (problem?.data?.code === "university_suspended") return <LoginPage notice={problem.data.detail} />;
+  if (problem?.data?.code === "unknown_address" && config.tenantMode === "domain") return <UnknownAddress />;
+  if (site.data?.scope === "install") return <InstallPage />;
+  if (site.data?.scope === "platform") return <ConsoleApp />;
+  return <UniversityApp site={site.data} />;
+}
+
+/** An address that reaches the service but belongs to no university (yet). */
+function UnknownAddress() {
+  return (
+    <Box sx={{ display: "grid", placeItems: "center", minHeight: "100vh", p: 3, textAlign: "center" }}>
+      <Box sx={{ maxWidth: 480 }}>
+        <Typography variant="h4" component="h1" sx={{ mb: 1 }}>No university here yet</Typography>
+        <Typography color="text.secondary">
+          <b>{window.location.hostname}</b> reaches University SIS, but no university uses this address.
+          If you are setting it up, ask the University SIS team to add it to your university.
+        </Typography>
+      </Box>
+    </Box>
+  );
+}
+
+function UniversityApp({ site }: { site?: SiteInfo }) {
   const token = useAppSelector((s) => s.auth.access);
   const { data: profile, isLoading } = useMeQuery(undefined, { skip: !token });
 
@@ -39,19 +79,20 @@ export default function App() {
       <Routes>
         <Route path="verify" element={<VerifyPage />} />
         <Route path="verify/:code" element={<VerifyPage />} />
-        <Route path="*" element={<LoginPage />} />
+        <Route path="*" element={<LoginPage site={site} />} />
       </Routes>
     );
   }
-  if (isLoading || !profile) {
-    return <Box sx={{ display: "grid", placeItems: "center", minHeight: "100vh" }}><CircularProgress /></Box>;
-  }
+  if (isLoading || !profile) return <Spinner />;
+  if (profile.must_change_password) return <ChangePasswordPage />;
+  // A new university's administrator goes to the setup wizard first (unless they chose "later").
+  const needsSetup = can(profile, "settings.manage") && profile.setup_complete === false && !setupPostponed();
   return (
     <Routes>
       <Route path="verify" element={<VerifyPage />} />
       <Route path="verify/:code" element={<VerifyPage />} />
       <Route element={<Layout profile={profile} />}>
-        <Route index element={<HomePage profile={profile} />} />
+        <Route index element={needsSetup ? <Navigate to="/setup" replace /> : <HomePage profile={profile} />} />
         {profile.is_student && (
           <>
             <Route path="courses" element={<CoursesPage />} />
@@ -76,6 +117,7 @@ export default function App() {
         {can(profile, "roles.manage") && <Route path="roles" element={<RolesPage />} />}
         {can(profile, "settings.manage") && (
           <>
+            <Route path="setup" element={<SetupPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="flows" element={<FlowsPage />} />
             <Route path="automation" element={<AutomationPage />} />

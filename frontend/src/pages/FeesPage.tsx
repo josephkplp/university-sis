@@ -6,10 +6,11 @@ import { errorText, useGeneratePrnMutation, useMyInvoicesQuery, usePaymentInfoQu
 import type { Invoice } from "../api/types";
 import { Async, Empty, Page } from "../components/Page";
 import { useToast } from "../components/Toast";
+import { config } from "../lib/config";
 import { ugx, when } from "../lib/format";
 
 /** Only shown when the deployment is a demo with the payment sandbox switched on. */
-const SANDBOX = import.meta.env.VITE_PAYMENTS_SANDBOX === "1";
+const SANDBOX = config.paymentsSandbox;
 
 /** Group a PRN for easy reading aloud: 1234 5678 9012 3. */
 const spaced = (prn: string) => prn.replace(/(\d{4})(?=\d)/g, "$1 ");

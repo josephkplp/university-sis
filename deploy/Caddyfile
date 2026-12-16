@@ -1,0 +1,52 @@
+# Front door for both bundles (hosted and on-premise). Caddy terminates HTTPS
+# and sends API paths to the API container and everything else to the web app.
+#
+# Chosen by two environment variables (see each bundle's .env.example):
+#   SITE_ADDRESS  which addresses to answer
+#                   :80            plain HTTP on any name (local demonstration)
+#                   https://       any name, HTTPS (hosted: every university's domain)
+#                   sis.niu.ac.ug  one name (on-premise)
+#   TLS_MODE      how to get certificates
+#                   off            none (only with SITE_ADDRESS=:80)
+#                   auto           Let's Encrypt for the named address (it must be reachable from the internet)
+#                   on-demand      Let's Encrypt for each university domain the API knows (hosted)
+#                   internal       Caddy's own certificate authority (campus network only)
+#                   files          the university's own certificate: certs/fullchain.pem + certs/privkey.pem
+{
+	# Before asking for a certificate on demand, Caddy checks the domain belongs to a university.
+	on_demand_tls {
+		ask http://api:8000/internal/tls-allowed/
+	}
+}
+
+(tls-off) {
+}
+(tls-auto) {
+}
+(tls-on-demand) {
+	tls {
+		on_demand
+	}
+}
+(tls-internal) {
+	tls internal
+}
+(tls-files) {
+	tls /certs/fullchain.pem /certs/privkey.pem
+}
+
+(sis) {
+	encode gzip
+	@api path /api/* /admin/* /static/* /health/
+	handle @api {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:80
+	}
+}
+
+{$SITE_ADDRESS::80} {
+	import tls-{$TLS_MODE:off}
+	import sis
+}

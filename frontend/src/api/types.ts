@@ -17,6 +17,7 @@ export interface Profile {
   full_name: string;
   is_student: boolean;
   must_change_password: boolean;
+  setup_complete?: boolean;
   university: string;
   assignments: Assignment[];
   permissions: string[];
@@ -147,3 +148,89 @@ export interface Rule {
 }
 export interface LogRow { id: number; trigger: string; ok: boolean; message: string; created_at: string }
 export interface Notice { id: number; title: string; body: string; created_at: string; read: boolean }
+
+// --- Deployment: what this address is, setup wizard, Platform Console --------
+
+export interface SiteInfo {
+  product: string;
+  mode: "hosted" | "onprem";
+  version: string;
+  scope: "university" | "platform" | "install";
+  name?: string;
+  short_name?: string;
+  google?: { enabled: boolean; client_id: string; domain: string };
+  example?: { password: string; accounts: { role: string; email: string }[] };
+}
+
+export interface SetupOption { value: string; label: string; help?: string }
+export interface SetupQuestion {
+  key: string;
+  label: string;
+  type: "choice" | "text" | "boolean" | "number" | "date" | "lines";
+  options?: SetupOption[];
+  help?: string;
+  required?: boolean;
+  min?: number;
+  max?: number;
+  show_if?: Record<string, unknown[]>;
+}
+export interface DnsRecord { type: string; name: string; value: string }
+export interface SetupStep {
+  key: string;
+  title: string;
+  intro: string;
+  applies: boolean;
+  skip_reason: string;
+  done: boolean;
+  questions: SetupQuestion[];
+  answers: Record<string, unknown>;
+  notes: string[];
+  records?: DnsRecord[];
+}
+export interface SetupState {
+  mode: "hosted" | "onprem";
+  university: string;
+  completed: boolean;
+  completed_at: string | null;
+  steps: SetupStep[];
+}
+export interface DnsCheck {
+  domain: string;
+  status: "ok" | "elsewhere" | "missing" | "unknown";
+  found: string[];
+  expected: string[];
+  record: DnsRecord;
+}
+
+export interface Operator { id: number; email: string; full_name: string; operator: true }
+export interface PlatformDomain { id: number; domain: string; is_primary: boolean }
+export interface PlatformUniversity {
+  id: number;
+  name: string;
+  short_name: string;
+  schema_name: string;
+  is_active: boolean;
+  is_example: boolean;
+  created_on: string;
+  google_workspace_domain: string;
+  domains: PlatformDomain[];
+  setup: { complete: boolean; done: number; total: number };
+  people: { users: number; students: number };
+  dns?: DnsRecord[];
+}
+export interface PlatformOverview {
+  product: string;
+  mode: "hosted" | "onprem";
+  version: string;
+  universities: number;
+  active: number;
+  suspended: number;
+  database: string;
+  cname_target: string;
+  public_ips: string[];
+  platform_domains: string[];
+}
+export interface Onboarded {
+  university: PlatformUniversity;
+  admin: { email: string; one_time_password: string | null };
+}

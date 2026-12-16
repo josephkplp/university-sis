@@ -1,5 +1,6 @@
 /** Sign-in state: tokens and the university key, kept in localStorage. */
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { config } from "../lib/config";
 
 interface AuthState {
   access: string | null;
@@ -8,7 +9,7 @@ interface AuthState {
 }
 
 const KEY = "sis.auth";
-const DEFAULT_UNIVERSITY = import.meta.env.VITE_DEFAULT_UNIVERSITY ?? "demo";
+const DEFAULT_UNIVERSITY = config.defaultUniversity;
 
 /** Read saved state; storage can be unavailable (private mode), so never throw. */
 function load(): AuthState {
@@ -46,8 +47,15 @@ const slice = createSlice({
       state.refresh = null;
       save(state);
     },
+    /** Choose another university key (shared-address mode); signs out of the previous one. */
+    universityChosen(state, action: PayloadAction<string>) {
+      state.university = action.payload.trim().toLowerCase();
+      state.access = null;
+      state.refresh = null;
+      save(state);
+    },
   },
 });
 
-export const { signedIn, tokenRefreshed, signedOut } = slice.actions;
+export const { signedIn, tokenRefreshed, signedOut, universityChosen } = slice.actions;
 export default slice.reducer;

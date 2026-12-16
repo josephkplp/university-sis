@@ -15,6 +15,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import PaymentsIcon from "@mui/icons-material/Payments";
 import PersonIcon from "@mui/icons-material/Person";
+import RocketLaunchIcon from "@mui/icons-material/RocketLaunch";
 import RouteIcon from "@mui/icons-material/Route";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import DescriptionIcon from "@mui/icons-material/Description";
@@ -64,6 +65,7 @@ export function navFor(profile: Profile): NavItem[] {
   if (can(profile, "roles.manage")) items.push({ to: "/roles", label: "Roles & people", icon: <AdminPanelSettingsIcon />, group: "Set-up" });
   if (can(profile, "settings.manage")) {
     items.push(
+      { to: "/setup", label: profile.setup_complete === false ? "Setup wizard (to finish)" : "Setup wizard", icon: <RocketLaunchIcon />, group: "Set-up" },
       { to: "/settings", label: "University rules", icon: <TuneIcon />, group: "Set-up" },
       { to: "/flows", label: "Approval chains", icon: <RouteIcon />, group: "Set-up" },
       { to: "/automation", label: "Automation", icon: <AutoModeIcon />, group: "Set-up" },

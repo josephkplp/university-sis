@@ -1,0 +1,76 @@
+# DEVELOPMENT: database, API with auto-reload, and the Vite dev server.
+#
+#   docker compose up --build
+#   open http://localhost:5173  (key "niu" or "demo"; key "platform" for the Platform Console)
+#
+# Source folders are mounted, so code changes apply at once. For the real
+# bundles see deploy/hosted and deploy/onprem.
+name: sis-dev
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: sis
+      POSTGRES_USER: sis
+      POSTGRES_PASSWORD: sis
+    ports:
+      - "${DEV_DB_PORT:-5433}:5432"   # for tools on your computer; 5433 avoids a local PostgreSQL
+    volumes:
+      - dev-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sis -d sis"]
+      interval: 3s
+      retries: 30
+
+  api:
+    build:
+      context: ./backend
+      args:
+        INSTALL_DEV: "1"
+    image: sis-api:dev
+    user: root   # the mounted source belongs to you, not to the image's user
+    environment:
+      DJANGO_DEBUG: "1"
+      DB_HOST: db
+      ALLOW_TENANT_HEADER: "1"
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+      PAYMENTS_SANDBOX: "1"
+      PLATFORM_ADMIN_EMAIL: ops@sis.test
+      PLATFORM_ADMIN_PASSWORD: Platform@12345
+    command: >
+      sh -c "python manage.py migrate_schemas --shared --noinput &&
+             python manage.py bootstrap_platform --domain localhost &&
+             python manage.py create_operator --email $$PLATFORM_ADMIN_EMAIL --password $$PLATFORM_ADMIN_PASSWORD &&
+             python manage.py seed_demo --example niu --domain niu &&
+             python manage.py seed_demo --example demo --domain demo &&
+             python manage.py migrate_schemas --tenant --noinput &&
+             python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./backend:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: node:22-alpine
+    working_dir: /app
+    environment:
+      VITE_API_URL: http://localhost:8000/api
+      VITE_TENANT_MODE: key
+      VITE_DEFAULT_UNIVERSITY: niu
+      VITE_PAYMENTS_SANDBOX: "1"
+    command: sh -c "npm ci --no-audit --no-fund && npm run dev -- --host 0.0.0.0"
+    volumes:
+      - ./frontend:/app
+      - dev-node-modules:/app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  dev-db:
+  dev-node-modules:
