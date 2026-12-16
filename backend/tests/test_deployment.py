@@ -199,6 +199,8 @@ class OnPremiseInstallTests(TestCase):
     def setUp(self):
         """Start from a brand-new installation: only the platform tenant exists."""
         connection.set_schema_to_public()
+        # The shared test university persists between classes; hide it (rolled back after each test).
+        University.objects.exclude(schema_name="public").delete()
         services.ensure_public_tenant("localhost")
         self.client = Client(HTTP_HOST="sis.localhost")
 

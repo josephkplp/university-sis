@@ -4,7 +4,7 @@ import datetime
 from decimal import Decimal
 
 from django.core.cache import cache
-from django_tenants.test.cases import TenantTestCase
+from django_tenants.test.cases import FastTenantTestCase
 from django_tenants.test.client import TenantClient
 
 from academics.models import OrgLevel, Programme, Semester, Staff, Student
@@ -22,10 +22,15 @@ from results.services import seed_default_degree_classes, seed_default_grade_ban
 PASSWORD = "S3cure-pass-123"
 
 
-class SISTestCase(TenantTestCase):
+class SISTestCase(FastTenantTestCase):
     """A test case running inside the ``uni1`` university schema.
 
     Hierarchy: School of Science > (Computing, Mathematics departments).
+
+    The ``uni1`` schema is created (and migrated) once per test database and
+    reused by every test class; each test runs in a transaction that is rolled
+    back, so tests still start from the same state. This, together with
+    ``manage.py test --parallel``, keeps the suite fast.
     """
 
     @classmethod
@@ -49,6 +54,7 @@ class SISTestCase(TenantTestCase):
     def setUp(self):
         """Seed the university's configuration and a small academic world."""
         super().setUp()
+        self.tenant.refresh_from_db()  # undo in-memory changes an earlier test made to the shared tenant
         cache.clear()  # reset login throttling between tests
         self.client = TenantClient(self.tenant)
         seed_default_roles()
