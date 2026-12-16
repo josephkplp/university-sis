@@ -148,9 +148,10 @@ cd deploy/hosted && cp .env.example .env && docker compose up -d --build
 
 | Open | |
 | --- | --- |
-| http://niu.localhost | NIU example university. Sample accounts are listed on its sign-in screen (password `Demo@12345`). |
+| http://niu.localhost | NIU example university: portal home page, Student portal (`/student`) and Staff portal (`/staff`). Every account and the presentation script: [`docs/DEMO.md`](docs/DEMO.md) (password `Demo@12345`). |
 | http://demo.localhost | Demo University (accounts below). |
-| http://console.localhost | Platform Console: `ops@sis.test` / `Platform@12345`. |
+| http://console.localhost | The University SIS home page (product, plans, demo requests, list of universities). |
+| http://console.localhost/console | Platform Console (the company's tech-admin platform): `ops@sis.test` / `Platform@12345`. |
 
 For the on-premise first run (install screen, then wizard), use `deploy/onprem` instead; see
 [`docs/ON_PREMISE.md`](docs/ON_PREMISE.md). The free online demo is described in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
@@ -230,6 +231,8 @@ segregation of duties), automation (including failures), registration rules and 
 | [`docs/API.md`](docs/API.md) | Endpoints and permission codes |
 | [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) | Full user manual with screenshots, by role |
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | One-page summary of the same |
+| [`docs/DEMO.md`](docs/DEMO.md) | Presenting the demonstration: every account and a step-by-step script |
+| [`docs/GOOGLE_SIGNIN.md`](docs/GOOGLE_SIGNIN.md) | Registering staff and students, and turning on Google Workspace sign-in |
 | [`docs/DEPLOYMENT_OPTIONS.md`](docs/DEPLOYMENT_OPTIONS.md) | Hosted or on-premise: how to choose, and how the setup wizard steers the setup |
 | [`docs/HOSTED.md`](docs/HOSTED.md) | Running the hosted service and the Platform Console |
 | [`docs/ON_PREMISE.md`](docs/ON_PREMISE.md) | Installing on a university's own server: HTTPS, backups, upgrades |

@@ -28,8 +28,9 @@ docker compose logs -f api        # wait for "Booting worker"
 
 | Open | What you see |
 | --- | --- |
-| http://console.localhost | Platform Console. Sign in as `ops@sis.test` / `Platform@12345`. |
-| http://niu.localhost | The NIU example university (sample accounts listed on the sign-in screen, password `Demo@12345`). |
+| http://console.localhost | The University SIS home page: modules, plans, the demo-request form and the universities on the service. |
+| http://console.localhost/console | Platform Console. Sign in as `ops@sis.test` / `Platform@12345`. |
+| http://niu.localhost | The NIU example university: Student portal and Staff portal (accounts in [`DEMO.md`](DEMO.md), password `Demo@12345`). |
 | http://demo.localhost | The Demo University. |
 
 `*.localhost` addresses reach your own computer in Chrome, Edge and Firefox without any set-up.

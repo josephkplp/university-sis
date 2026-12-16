@@ -98,11 +98,15 @@ Settings `academics.term_system` (semester or trimester), `grading.retake_policy
 | Method | Path | Purpose |
 | --- | --- | --- |
 | POST | `/install/` | On-premise first run: setup code, university, first administrator. Works once. |
+| POST | `/enquiries/` | Anyone: request a demonstration or quote from the home page (5 an hour per address). |
 | POST | `/auth/login/` | Platform operators (staff of the public schema) only. |
 | GET | `/me/` | The signed-in operator. |
-| GET | `/platform/overview/` | Counts, mode, version, database state, DNS target. |
-| GET, POST | `/platform/universities/` | List; onboard (returns a one-time admin password and the DNS record). |
-| GET, PATCH | `/platform/universities/<id>/` | Detail; change name, Google domain, or `is_active` (pause/resume). |
+| GET | `/platform/overview/` | Counts, renewals due, new enquiries, mode, version, database state, DNS target. |
+| GET, POST | `/platform/universities/` | List; onboard with `plan`, `paid_until` and optionally `enquiry` (returns a one-time admin password and the DNS record). |
+| GET, PATCH | `/platform/universities/<id>/` | Detail; change name, Google domain, `plan`, `paid_until`, `listed` (on the home page) or `is_active` (pause/resume). |
+| GET, POST | `/platform/universities/<id>/admins/` | The university's administrators; add one (`signin`: `password` or `google`, Workspace emails only). |
+| POST | `/platform/universities/<id>/admins/<user>/reset/` | A new one-time password for an administrator. |
+| GET, PATCH | `/platform/enquiries/`, `/platform/enquiries/<id>/` | Enquiries from the home page; change `status`. |
 | POST | `/platform/universities/<id>/domains/` | Add an address (`domain`, `make_primary`). |
 | GET | `/platform/domains/<id>/check/` | DNS check: `ok`, `missing`, `elsewhere` or `unknown`. |
 | DELETE | `/platform/domains/<id>/` | Remove an address (never the last one). |
