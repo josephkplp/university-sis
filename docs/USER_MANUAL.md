@@ -1,6 +1,6 @@
 # University SIS: User Manual
 
-**Version 1.0 · Written for the system as it stands today · Final-year project by Joseph**
+**Version 1.0 · Written for the system as it stands today · Final-year project by Kalibbala Joseph, Nexus International University**
 
 This manual explains how to use the University Student Information System. It is organised by **who you are**.
 Go straight to your chapter; you do not need to read the others.

@@ -4,10 +4,10 @@
 
 | | |
 | --- | --- |
-| **Student** | Joseph _[full name and registration number]_ |
+| **Student** | Kalibbala Joseph (NIU-2024-JAN-BSCS-004) |
 | **Programme** | Bachelor of Science in Computer Science (final year) |
-| **Institution** | _[university name]_ |
-| **Supervisor** | _[supervisor name]_ |
+| **Institution** | Nexus International University |
+| **Supervisor** | Immaculate Namukose |
 | **Date** | _[submission date]_ |
 | **Source code** | <https://github.com/josephkplp/university-sis> |
 
@@ -89,7 +89,7 @@ which lowers cost but raises design questions on isolation and customisation (Ch
 
 ## Case context: Nexus International University
 
-The system is generic, but its design is aimed at a kind of university that Nexus International University (NIU), Kampala, represents. According to its own website and public listings, NIU was founded in 2011 as the Virtual University of Uganda, is accredited by the National Council for Higher Education (NCHE) and licensed by the Government of Uganda, offers programmes online and on campus, and serves students in several countries.
+The system is generic, but its design is aimed at a kind of university that Nexus International University (NIU), Kampala, the author's own institution, represents. According to its own website and public listings, NIU was founded in 2011 as the Virtual University of Uganda, is accredited by the National Council for Higher Education (NCHE) and licensed by the Government of Uganda, offers programmes online and on campus, and serves students in several countries.
 It also reports regional links, for example a partnership with a Nigerian board for an HND-to-Bachelor's top-up, and recognition of its degrees by authorities abroad (NIU website, accreditation page; Wikipedia, "Nexus International University").
 A university with graduates in many countries has particular needs: payments from abroad, delivery of documents across borders, and proof of authenticity for employers and other universities. Those needs shaped the PRN, courier-delivery and verification features.
 
@@ -721,7 +721,7 @@ Respondents rate each statement from 1 (strongly disagree) to 5 (strongly agree)
 
 ## Appendix C: Participant information and consent (template)
 
-_Project:_ A configurable multi-tenant student information system. _Researcher:_ Joseph, final-year student. _Supervisor:_ [name].
+_Project:_ A configurable multi-tenant student information system. _Researcher:_ Kalibbala Joseph, final-year student. _Supervisor:_ Immaculate Namukose.
 You are invited to try a demonstration system with invented data and answer a short questionnaire (about 30 minutes).
 Taking part is voluntary; you may stop at any time without giving a reason. No real student or personal records are used. Your answers are anonymous and used only for this project.
 I understand the above and agree to take part. Name (optional): ________ Signature: ________ Date: ________

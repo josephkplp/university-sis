@@ -1,5 +1,7 @@
 # Backend
 
+_Author: Kalibbala Joseph (NIU-2024-JAN-BSCS-004), Nexus International University. Supervisor: Immaculate Namukose._
+
 Django 5 + Django REST Framework + `django-tenants`. See [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) for the design.
 
 ```bash

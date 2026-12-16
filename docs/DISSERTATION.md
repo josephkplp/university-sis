@@ -4,11 +4,11 @@
 
 | | |
 | --- | --- |
-| Author | Joseph |
-| Registration number | _[registration number]_ |
+| Author | Kalibbala Joseph |
+| Registration number | NIU-2024-JAN-BSCS-004 |
 | Programme | Bachelor of Science in Computer Science, Year III, Semester II |
-| Supervisor | _[supervisor name]_ |
-| Institution | _[university name]_ |
+| Supervisor | Immaculate Namukose |
+| Institution | Nexus International University |
 | Case context | Nexus International University, Kampala (public information only; see section 1.2) |
 | Date | _[month and year of submission]_ |
 | Source code | https://github.com/josephkplp/university-sis |
@@ -25,7 +25,7 @@ Signature: ______________________  Date: ______________
 
 This report has been submitted with the approval of the supervisor.
 
-Supervisor: ______________________  Signature: ______________  Date: ______________
+Supervisor: Immaculate Namukose  Signature: ______________  Date: ______________
 
 ## Acknowledgements
 
@@ -84,7 +84,7 @@ Universities are not alike. One has Faculties, Departments and Programme teams; 
 
 ## Case context: Nexus International University
 
-The system is generic, but its design is aimed at a kind of university that Nexus International University (NIU), Kampala, represents. According to its own website and public listings, NIU was founded in 2011 as the Virtual University of Uganda, is accredited by the National Council for Higher Education (NCHE) and licensed by the Government of Uganda, offers programmes online and on campus, and serves students in several countries.
+The system is generic, but its design is aimed at a kind of university that Nexus International University (NIU), Kampala, the author's own institution, represents. According to its own website and public listings, NIU was founded in 2011 as the Virtual University of Uganda, is accredited by the National Council for Higher Education (NCHE) and licensed by the Government of Uganda, offers programmes online and on campus, and serves students in several countries.
 It also reports regional links, for example a partnership with a Nigerian board for an HND-to-Bachelor's top-up, and recognition of its degrees by authorities abroad (NIU website, accreditation page; Wikipedia, "Nexus International University").
 A university with graduates in many countries has particular needs: payments from abroad, delivery of documents across borders, and proof of authenticity for employers and other universities. Those needs shaped the PRN, courier-delivery and verification features.
 

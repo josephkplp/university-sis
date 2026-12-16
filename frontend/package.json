@@ -2,6 +2,7 @@
   "name": "university-sis-frontend",
   "private": true,
   "version": "1.0.0",
+  "author": "Kalibbala Joseph",
   "description": "Web client of the University Student Information System (final-year project).",
   "type": "module",
   "scripts": {

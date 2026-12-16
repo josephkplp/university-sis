@@ -148,7 +148,7 @@ export function Layout({ profile }: { profile: Profile }) {
         <Box sx={{ maxWidth: 1080, mx: "auto" }}>
           <Outlet />
           <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 6, textAlign: "center" }}>
-            Final-year project · Bachelor of Science in Computer Science
+            Final-year project · Kalibbala Joseph · Nexus International University
           </Typography>
         </Box>
       </Box>

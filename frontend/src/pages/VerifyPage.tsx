@@ -65,7 +65,7 @@ export default function VerifyPage() {
           </CardContent></Card>
         )}
         <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 4 }}>
-          Only the facts needed to check a document are shown. Final-year project · Bachelor of Science in Computer Science
+          Only the facts needed to check a document are shown. Final-year project · Kalibbala Joseph · Nexus International University
         </Typography>
       </Container>
     </Box>

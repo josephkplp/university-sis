@@ -15,7 +15,7 @@
 </div>
 
 > **Final-year project** · Bachelor of Science in Computer Science
-> Author: **Joseph** · Supervisor: _[supervisor name]_ · Institution: _[university name]_
+> Author: **Kalibbala Joseph** (NIU-2024-JAN-BSCS-004) · Supervisor: **Immaculate Namukose** · Institution: **Nexus International University**
 
 ---
 
