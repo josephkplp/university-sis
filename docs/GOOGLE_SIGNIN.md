@@ -11,7 +11,7 @@ Nobody can sign up on their own. Accounts are created from the top down:
 | --- | --- | --- |
 | The university and its **first administrator** | The University SIS platform team (hosted), or the university's ICT team with the setup code (on-premise) | Platform Console › Onboard (hosted); install screen (on-premise) |
 | More **administrators** | The platform team | Platform Console › the university › University administrators |
-| **Staff** (registrar, bursar, deans, lecturers ...) | The university's administrator | People › Register a person, then a role |
+| **Staff** (registrar, bursar, deans, lecturers ...) | The university's administrator | Staff › Enrol staff (login, staff number and role in one step) |
 | **Students** | Admissions staff (e.g. the Registrar) | Admissions › New application › Admit |
 
 ## Two ways to sign in
@@ -57,7 +57,7 @@ Platform Console. The sign-in page then shows the **Sign in with Google** button
 
 ### Check it
 
-1. Register a test member of staff (People › Register a person) with their `@niu.ac.ug` email and
+1. Enrol a test member of staff (Staff › Enrol staff) with their `@niu.ac.ug` email and
    **Sign in with Google**.
 2. In a private window open the university's address, **Sign in**, **Sign in with Google**, and choose that
    account. They are signed in with the role you gave them.
@@ -65,17 +65,21 @@ Platform Console. The sign-in page then shows the **Sign in with Google** button
 
 ## Registering staff
 
-1. Sign in as an administrator and open **People**.
-2. **Register a person**: first and last name, email, and how they sign in:
+1. Sign in as an administrator and open **Staff**. Staff are listed by faculty (a tab per faculty);
+   the Registrar, the Bursar and others who work for the whole university are listed apart.
+2. **Enrol staff**: first and last name, email, the **faculty or unit** they work in, their job title,
+   and how they sign in:
    * *Temporary password*, or
    * *Sign in with Google* (the email must be `@` your Workspace domain).
-3. Optionally give a **role** and **where** it applies, e.g. *Lecturer* in the *Faculty of Computing and
-   Technology*, or *Dean* (position *head*) of a faculty. More roles can be added later on **Roles**.
-4. The system shows the details to hand over: the address, the email and, for a password account, the
-   temporary password (shown only once).
+3. Give a **role** and a **position**, e.g. *Lecturer* (member), or *Dean* (position *head*) of a faculty.
+   More roles can be added later on **Roles**.
+4. The system creates the login and the staff record with the next **staff number** (e.g. `NIU-S-013`),
+   and shows the details to hand over: the staff number, the Staff portal address, the email and, for a
+   password account, the temporary password (shown only once).
 
-**New password** gives a person a fresh temporary password; **Disable** stops them signing in without
-deleting their records.
+People who need a login but no staff record (for example an external examiner) are added on **People ›
+Register a person**. There, **New password** gives a person a fresh temporary password and **Disable**
+stops them signing in without deleting their records.
 
 ## Registering students
 

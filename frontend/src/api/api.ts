@@ -10,7 +10,7 @@ import type {
   SiteInfo, AssignmentRow, Channel, ClearanceInfo, DegreeClass, DocRequest, Flow,
   GradeBand, IssuedDoc, Invoice, LogRow, MyStudent, Notice, Offering, OrgLevel, OrgUnit, Paged, Payment,
   PermissionInfo, Profile, Programme, Reference, RegistrationRow, Resource, ResultRow, Role, Rule, Semester,
-  SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock, ApplicationRow, UniversityAdmin, Enquiry,
+  SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock, ApplicationRow, UniversityAdmin, Enquiry, StaffRow,
 } from "./types";
 
 export const API_URL: string = config.apiUrl;
@@ -168,6 +168,12 @@ export const api = createApi({
     addUser: b.mutation<UserRow, Body>({ query: (body) => post("/users/", body), invalidatesTags: ["People"] }),
     updateUser: b.mutation<UserRow, { id: number } & Body>({
       query: ({ id, ...body }) => ({ url: `/users/${id}/`, method: "PATCH", body }), invalidatesTags: ["People"],
+    }),
+
+    // Staff
+    staff: b.query<StaffRow[], void>({ query: () => "/staff/", transformResponse: rows<StaffRow>, providesTags: ["People"] }),
+    enrolStaff: b.mutation<{ staff: StaffRow; one_time_password: string | null }, Body>({
+      query: (body) => post("/staff/enrol/", body), invalidatesTags: ["People", "Roles"],
     }),
 
     // Admissions
@@ -370,7 +376,7 @@ export const {
   useProgrammesQuery, useAddProgrammeMutation, useSemestersQuery,
   useRolesQuery, usePermissionCatalogueQuery, useUpdateRoleMutation, useAddRoleMutation,
   useAssignmentsQuery, useAddAssignmentMutation, useRemoveAssignmentMutation, useDelegateMutation,
-  useUsersQuery, useAddUserMutation, useUpdateUserMutation,
+  useUsersQuery, useAddUserMutation, useUpdateUserMutation, useStaffQuery, useEnrolStaffMutation,
   useApplicationsQuery, useAddApplicationMutation, useDecideApplicationMutation,
   useSettingsQuery, useSaveSettingsMutation, useFlowsQuery, useSaveFlowMutation,
   useInboxQuery, useMyRequestsQuery, useDecideMutation, useRulesQuery, useToggleRuleMutation,

@@ -2,6 +2,8 @@
 
 from rest_framework import serializers
 
+from access.models import Role
+
 from .models import Application, OrgLevel, OrgUnit, Programme, Semester, Staff, Student
 
 
@@ -64,35 +66,78 @@ class SemesterSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class StaffSerializer(serializers.ModelSerializer):
-    """Staff member with their login name and email."""
+class FacultyMixin:
+    """Adds the faculty (the top-level unit, e.g. a faculty or school) a record belongs to."""
+
+    def _faculty(self, unit):
+        """Return ``(id, name)`` of ``unit``'s top-level unit, loading all top units once per response."""
+        if unit is None or not unit.path:
+            return None, ""
+        tops = self.context.setdefault("_tops", {})
+        if not tops:
+            tops.update({u.id: u.name for u in OrgUnit.objects.filter(parent__isnull=True)})
+        top_id = int(unit.path.strip("/").split("/")[0])
+        return top_id, tops.get(top_id, "")
+
+
+class StaffSerializer(FacultyMixin, serializers.ModelSerializer):
+    """Staff member with their login name and email, unit and faculty."""
 
     email = serializers.EmailField(source="user.email", read_only=True)
     full_name = serializers.CharField(source="user.full_name", read_only=True)
+    unit_name = serializers.CharField(source="unit.name", read_only=True, default="")
+    faculty = serializers.SerializerMethodField()
+    faculty_name = serializers.SerializerMethodField()
+    roles = serializers.SerializerMethodField()
+    is_active = serializers.BooleanField(source="user.is_active", read_only=True)
 
     class Meta:
-        """Staff fields plus read-only identity."""
+        """Staff fields plus read-only identity, faculty and roles."""
 
         model = Staff
-        fields = ("id", "user", "staff_number", "unit", "title", "email", "full_name")
+        fields = ("id", "user", "staff_number", "unit", "unit_name", "faculty", "faculty_name", "title", "email",
+                  "full_name", "roles", "is_active")
+
+    def get_faculty(self, staff):
+        """Return the id of the staff member's faculty."""
+        return self._faculty(staff.unit)[0]
+
+    def get_faculty_name(self, staff):
+        """Return the name of the staff member's faculty."""
+        return self._faculty(staff.unit)[1]
+
+    def get_roles(self, staff):
+        """Return the names of the roles the staff member holds."""
+        return sorted({a.role.name for a in staff.user.assignments.all()})
 
 
-class StudentSerializer(serializers.ModelSerializer):
-    """Student record as seen by staff."""
+class StudentSerializer(FacultyMixin, serializers.ModelSerializer):
+    """Student record as seen by staff, with the faculty of their programme."""
 
     email = serializers.EmailField(source="user.email", read_only=True)
     full_name = serializers.CharField(source="user.full_name", read_only=True)
     programme_code = serializers.CharField(source="programme.code", read_only=True)
+    programme_name = serializers.CharField(source="programme.name", read_only=True)
+    faculty = serializers.SerializerMethodField()
+    faculty_name = serializers.SerializerMethodField()
 
     class Meta:
         """Staff may change status, year of study and fee category only."""
 
         model = Student
         fields = (
-            "id", "student_number", "email", "full_name", "programme", "programme_code",
-            "entry_semester", "fee_category", "year_of_study", "status", "phone",
+            "id", "student_number", "email", "full_name", "programme", "programme_code", "programme_name",
+            "faculty", "faculty_name", "entry_semester", "fee_category", "year_of_study", "status", "phone",
         )
         read_only_fields = ("student_number", "programme", "entry_semester", "phone")
+
+    def get_faculty(self, student):
+        """Return the id of the faculty that runs the student's programme."""
+        return self._faculty(student.programme.unit)[0]
+
+    def get_faculty_name(self, student):
+        """Return the name of the faculty that runs the student's programme."""
+        return self._faculty(student.programme.unit)[1]
 
 
 class MyStudentSerializer(serializers.ModelSerializer):
@@ -129,3 +174,16 @@ class DecisionSerializer(serializers.Serializer):
 
     note = serializers.CharField(required=False, allow_blank=True, default="")
     password = serializers.CharField(required=False, allow_null=True, default=None, write_only=True)
+
+
+class StaffEnrolSerializer(serializers.Serializer):
+    """Enrol a member of staff: who they are, how they sign in, where they work and their role."""
+
+    email = serializers.EmailField()
+    first_name = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    last_name = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    signin = serializers.ChoiceField(choices=["password", "google"], default="password")
+    unit = serializers.PrimaryKeyRelatedField(queryset=OrgUnit.objects.all(), required=False, allow_null=True)
+    title = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    role = serializers.PrimaryKeyRelatedField(queryset=Role.objects.all(), required=False, allow_null=True)
+    position = serializers.ChoiceField(choices=["head", "assistant", "acting", "member"], default="member")

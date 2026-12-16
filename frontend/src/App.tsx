@@ -43,6 +43,7 @@ import ResultsPage from "./pages/ResultsPage";
 import RolesPage from "./pages/RolesPage";
 import SettingsPage from "./pages/SettingsPage";
 import StructurePage from "./pages/StructurePage";
+import StaffPage from "./pages/StaffPage";
 import StudentsPage from "./pages/StudentsPage";
 
 const Spinner = () => <Box sx={{ display: "grid", placeItems: "center", minHeight: "100vh" }}><CircularProgress /></Box>;
@@ -125,6 +126,7 @@ function UniversityApp({ site }: { site?: SiteInfo }) {
         )}
         {can(profile, "approvals.act") && <Route path="approvals" element={<ApprovalsPage />} />}
         {can(profile, "students.view") && <Route path="students" element={<StudentsPage profile={profile} />} />}
+        {can(profile, "staff.view") && <Route path="staff-records" element={<StaffPage profile={profile} site={site} />} />}
         {canAny(profile, "marks.enter", "marks.override") && <Route path="marks" element={<MarksPage />} />}
         {canAny(profile, "marks.enter", "marks.override") && <Route path="teaching" element={<TeachingPage />} />}
         {canAny(profile, "documents.manage", "clearance.manage") && <Route path="desk" element={<DeskPage profile={profile} />} />}

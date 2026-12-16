@@ -123,6 +123,11 @@ export interface TicketItem {
 export interface StudentRow {
   id: number; student_number: string; full_name: string; email: string;
   programme: number; programme_code: string; status: string; year_of_study: number;
+  programme_name?: string; faculty?: number | null; faculty_name?: string;
+}
+export interface StaffRow {
+  id: number; user: number; staff_number: string; unit: number | null; unit_name: string; faculty: number | null;
+  faculty_name: string; title: string; email: string; full_name: string; roles: string[]; is_active: boolean;
 }
 export interface MyStudent extends StudentRow {
   phone: string; programme_name: string; biodata_confirmed_at: string | null;

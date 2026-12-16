@@ -8,6 +8,7 @@ import AutoModeIcon from "@mui/icons-material/AutoMode";
 import AssignmentIcon from "@mui/icons-material/Assignment";
 import FactCheckIcon from "@mui/icons-material/FactCheck";
 import GradeIcon from "@mui/icons-material/Grade";
+import BadgeIcon from "@mui/icons-material/Badge";
 import GroupsIcon from "@mui/icons-material/Groups";
 import HowToRegIcon from "@mui/icons-material/HowToReg";
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
@@ -57,6 +58,7 @@ export function navFor(profile: Profile): NavItem[] {
   if (can(profile, "approvals.act")) items.push({ to: "/approvals", label: "Approvals", icon: <FactCheckIcon />, group: "Work" });
   if (can(profile, "admissions.manage")) items.push({ to: "/admissions", label: "Admissions", icon: <HowToRegIcon />, group: "Work" });
   if (can(profile, "students.view")) items.push({ to: "/students", label: "Students", icon: <GroupsIcon />, group: "Work" });
+  if (can(profile, "staff.view")) items.push({ to: "/staff-records", label: "Staff", icon: <BadgeIcon />, group: "Work" });
   if (canAny(profile, "marks.enter", "marks.override")) items.push({ to: "/marks", label: "Marks", icon: <AssignmentIcon />, group: "Work" });
   if (canAny(profile, "marks.enter", "marks.override")) items.push({ to: "/teaching", label: "Teaching", icon: <MenuBookIcon />, group: "Work" });
   if (canAny(profile, "documents.manage", "clearance.manage")) items.push({ to: "/desk", label: "Document desk", icon: <DescriptionIcon />, group: "Work" });

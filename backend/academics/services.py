@@ -180,3 +180,49 @@ def on_programme_change_approved(request, decided_by):
     student = Student.objects.get(pk=request.payload["student"])
     student.programme = Programme.objects.get(pk=request.payload["programme"])
     student.save(update_fields=["programme"])
+
+
+def build_staff_number():
+    """Return the next free staff number, e.g. ``NIU-S-006`` (prefix from the university's short name)."""
+    from django.db import connection
+
+    from .models import Staff
+
+    prefix = (getattr(connection.tenant, "short_name", "") or "STAFF").upper().replace(" ", "")
+    while True:
+        number = f"{prefix}-S-{next_number('staff'):03d}"
+        if not Staff.objects.filter(staff_number=number).exists():
+            return number
+
+
+@transaction.atomic
+def enrol_staff(*, email, first_name="", last_name="", unit=None, title="", role=None, position="member",
+                password=None):
+    """Enrol a member of staff: login, staff record (with a staff number) and, optionally, a role at ``unit``.
+
+    Without ``password`` the account signs in with Google, which only accepts the
+    university's Google Workspace emails.
+
+    Raises:
+        DomainError: the email already has an account, or cannot use Google sign-in.
+
+    """
+    from django.db import connection
+
+    from access.models import RoleAssignment
+    from universities.services import check_google_email
+
+    from .models import Staff
+
+    email = (email or "").strip().lower()
+    if User.objects.filter(email__iexact=email).exists():
+        raise DomainError(f"{email} already has an account at this university.", "email_taken")
+    if not password:
+        check_google_email(connection.tenant, email)
+    user = User.objects.create_user(
+        email=email, password=password, first_name=first_name, last_name=last_name, must_change_password=bool(password),
+    )
+    staff = Staff.objects.create(user=user, staff_number=build_staff_number(), unit=unit, title=title)
+    if role is not None:
+        RoleAssignment.objects.create(user=user, role=role, unit=unit, position=position, title=title or role.name)
+    return staff

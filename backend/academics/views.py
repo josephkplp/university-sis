@@ -1,5 +1,7 @@
 """API for the org tree, programmes, people and admissions."""
 
+import secrets
+
 from django.db.models import ProtectedError
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -24,6 +26,7 @@ from .serializers import (
     OrgUnitSerializer,
     ProgrammeSerializer,
     SemesterSerializer,
+    StaffEnrolSerializer,
     StaffSerializer,
     StudentSerializer,
 )
@@ -142,7 +145,9 @@ class ProgrammeViewSet(UnitScopedWriteMixin, viewsets.ModelViewSet):
 class StaffViewSet(UnitScopedWriteMixin, viewsets.ModelViewSet):
     """Staff records, visible and editable within the user's unit scope."""
 
-    queryset = Staff.objects.select_related("user", "unit")
+    queryset = Staff.objects.select_related("user", "unit").prefetch_related("user__assignments__role").order_by(
+        "user__last_name", "user__first_name"
+    )
     serializer_class = StaffSerializer
     permission_classes = [IsAuthenticated, PermAccess]
     read_perm = "staff.view"
@@ -159,6 +164,23 @@ class StaffViewSet(UnitScopedWriteMixin, viewsets.ModelViewSet):
     def unit_of_instance(self, instance):
         """Return the staff member's unit."""
         return instance.unit
+
+    @action(detail=False, methods=["post"], permission_classes=[IsAuthenticated, perm_required("users.manage")])
+    def enrol(self, request):
+        """Enrol a member of staff: their login, staff record and role (``users.manage``)."""
+        data = StaffEnrolSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        values = data.validated_data
+        password = None
+        if values["signin"] == "password":
+            password = secrets.token_urlsafe(9)
+        staff = services.enrol_staff(
+            email=values["email"], first_name=values.get("first_name", ""), last_name=values.get("last_name", ""),
+            unit=values.get("unit"), title=values.get("title", ""), role=values.get("role"),
+            position=values.get("position", "member"), password=password,
+        )
+        staff = Staff.objects.select_related("user", "unit").prefetch_related("user__assignments__role").get(pk=staff.pk)
+        return Response({"staff": StaffSerializer(staff).data, "one_time_password": password}, status=201)
 
 
 class StudentViewSet(UnitScopedWriteMixin, viewsets.ModelViewSet):

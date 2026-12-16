@@ -116,8 +116,10 @@ University SIS is presented as a product sold by a company that manages universi
    and the first invoice is issued automatically. Show the *Document desk* and *Student tickets*.
 7. **Bursar** (`finance@niu.test`): *Fees & payments*: record Brian's payment; now he can register.
 8. **Anyone** (no sign-in): http://niu.localhost/verify and enter **NIUX-2026-DEMO**: a genuine transcript.
-9. **Administrator** (`admin@niu.test`): *People*: **Register a person** (staff) with a temporary password or
-   Google Workspace; *Roles*; *Structure*; *University rules*; *Approval chains*.
+9. **Administrator** (`admin@niu.test`): *Students* and *Staff* are organised by faculty (a tab for each).
+   On *Staff*, **Enrol staff**: e.g. a new Lecturer in Computing with a temporary password (or Google
+   Workspace); the staff number and one-time password appear, and the new lecturer can sign in at once on
+   the Staff portal. Then *Roles*, *Structure*, *University rules*, *Approval chains*.
 10. Show **http://demo.localhost**: another university on the same installation, with its own data. NIU's
     accounts do not exist there.
 

@@ -20,7 +20,8 @@ Errors return `{"detail": "...", "code": "..."}`.
 | --- | --- |
 | `/org-levels/`, `/org-units/`, `/org-units/tree/` | The university's hierarchy. |
 | `/programmes/`, `/semesters/` (`POST /semesters/{id}/set-current/`) | |
-| `/staff/`, `/students/` | Limited to the caller's scope. |
+| `/staff/`, `/students/` | Limited to the caller's scope. Each row carries its `faculty` and `faculty_name` (the top-level unit). |
+| `POST /staff/enrol/` | Needs `users.manage`. Creates the login, the staff record (next staff number) and optionally a role assignment; returns `{staff, one_time_password}` (the password is `null` for Google Workspace sign-in). |
 | `/applications/` (`POST .../admit/`, `.../reject/`) | Admissions. Admitting creates the login and student, then runs automation. |
 | `/users/` | Needs `users.manage`. |
 | `/roles/`, `/permissions/`, `/role-assignments/` (`POST .../delegate/`) | Roles and who holds them where. |

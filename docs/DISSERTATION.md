@@ -431,7 +431,7 @@ Mobile first (bottom navigation on phones, side menu on larger screens), navigat
 | Part | Size (approx.) |
 | --- | --- |
 | Back-end application code (14 apps, excluding migrations and tests) | 9,300 lines |
-| Back-end tests | 1,740 lines, 124 tests |
+| Back-end tests | 1,810 lines, 130 tests |
 | Front-end code (TypeScript) | 5,500 lines |
 | Containers and deployment | 2 Dockerfiles, 3 compose files, 1 Caddyfile, backup and restore scripts |
 | Documentation | proposal, research, architecture, API, deployment, manual, demonstration script, working paper, this report |
@@ -503,13 +503,13 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 
 | Check | Result (16 December 2026) |
 | --- | --- |
-| Back-end tests | 124 run, 124 passed (about 3 minutes, in parallel) |
+| Back-end tests | 130 run, 130 passed (about 3 minutes, in parallel) |
 | Lint (ruff, docstring rules) | No findings |
 | Django system check and `makemigrations --check` | Clean |
 | Front-end type check | No errors |
 | Front-end tests | 10 passed |
 | Front-end production build | Succeeded |
-| Number of test classes | 26 |
+| Number of test classes | 28 |
 
 ## 6.3 Requirements and scenario results
 

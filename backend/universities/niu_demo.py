@@ -397,8 +397,13 @@ def _catalogue(d):
 def _people(d):
     from academics.models import Staff
 
-    for email, first, last, role, faculty, position, title in STAFF:
+    # Every member of staff has a staff record, so the Staff page lists them by faculty (the
+    # Registrar and the Bursar work for the whole university). Lecturers keep numbers 001-005.
+    for number, (email, first, last, role, faculty, position, title) in enumerate(STAFF, start=len(LECTURERS) + 1):
         d.users[email] = _user(email, first, last, role, d.faculty.get(faculty), position, title)
+        Staff.objects.create(
+            user=d.users[email], staff_number=f"NIU-S-{number:03d}", unit=d.faculty.get(faculty), title=title,
+        )
     for faculty, (email, first, last, number) in LECTURERS.items():
         user = _user(email, first, last, "lecturer", d.faculty[faculty], title="Lecturer")
         d.users[email] = user
@@ -516,6 +521,8 @@ def _history(d, past, offerings):
         student = _student(
             d, email, first, last, programme, past[0], build_student_number(d.programmes[programme], past[0])
         )
+        student.year_of_study = 2  # entered September 2025: now in their second year
+        student.save(update_fields=["year_of_study"])
         good = email in {"student@niu.test", "joan.atim@niu.test", "esther.nambi@niu.test", "isaac.kato@niu.test"}
         for index, term in enumerate(past):
             term.registration_open = True
