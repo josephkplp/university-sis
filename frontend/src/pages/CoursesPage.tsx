@@ -1,5 +1,5 @@
 /** Student: register for courses of the current semester and manage own registrations. */
-import { Button, Card, CardContent, MenuItem, Stack, TextField, Typography, Chip } from "@mui/material";
+import { Alert, Button, Card, CardContent, MenuItem, Stack, TextField, Typography, Chip } from "@mui/material";
 import { useState } from "react";
 import {
   errorText, useDropRegistrationMutation, useMyRegistrationsQuery, useOfferingsQuery,
@@ -16,6 +16,8 @@ export default function CoursesPage() {
   const mine = useMyRegistrationsQuery();
   const { data: settings } = useSettingsQuery();
   const kinds = (settings?.["registration.kinds"]?.value as string[] | undefined) ?? ["normal"];
+  const canRegister = settings?.["registration.allow_register"]?.value !== false;
+  const canDrop = settings?.["registration.allow_drop"]?.value !== false;
   const [kind, setKind] = useState("normal");
   const [register, { isLoading }] = useRegisterMutation();
   const [drop] = useDropRegistrationMutation();
@@ -35,6 +37,12 @@ export default function CoursesPage() {
 
   return (
     <Page title="Courses" subtitle={current ? `Semester ${current.year_label} · S${current.number}${current.registration_open ? "" : " (registration closed)"}` : undefined}>
+      {(!canRegister || !canDrop) && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          {!canRegister && "Your university registers students at the registry; you cannot register yourself. "}
+          {!canDrop && "Dropping a course is done through the registry."}
+        </Alert>
+      )}
       <Typography variant="h6" sx={{ mb: 1 }}>My registrations</Typography>
       <Async loading={mine.isLoading} error={mine.error}>
         {mine.data?.some((r) => r.status === "registered") ? (
@@ -46,7 +54,7 @@ export default function CoursesPage() {
                   <Typography variant="body2" color="text.secondary">{r.credits} credits</Typography>
                 </Stack>
                 <Chip size="small" label={r.kind} />
-                <Button color="error" onClick={() => doDrop(r.id)}>Drop</Button>
+                {canDrop && <Button color="error" onClick={() => doDrop(r.id)}>Drop</Button>}
               </CardContent></Card>
             ))}
           </Stack>
@@ -70,7 +78,7 @@ export default function CoursesPage() {
                 </Stack>
                 {registeredIds.has(o.id)
                   ? <Chip color="success" label="Registered" />
-                  : <Button variant="contained" disabled={isLoading} onClick={() => doRegister(o.id)}>Register</Button>}
+                  : canRegister && <Button variant="contained" disabled={isLoading} onClick={() => doRegister(o.id)}>Register</Button>}
               </CardContent></Card>
             ))}
           </Stack>

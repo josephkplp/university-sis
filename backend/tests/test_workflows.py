@@ -126,6 +126,30 @@ class RegistrationRuleTests(SISTestCase):
         set_setting("registration.kinds", ["normal", "audit"])
         self.assertEqual(register_student(self.student, self.offering, kind="audit").kind, "audit")
 
+    def test_university_can_stop_students_registering_themselves(self):
+        """With self-registration off, the student is told to see the registry."""
+        set_setting("registration.require_fee_clearance", False)
+        set_setting("registration.allow_register", False)
+        with self.assertRaises(DomainError) as ctx:
+            register_student(self.student, self.offering)
+        self.assertEqual(ctx.exception.code, "register_disabled")
+
+    def test_university_can_stop_students_dropping_but_registry_still_can(self):
+        """Self-drop off: the student is refused, a registrar in scope can still drop."""
+        set_setting("registration.require_fee_clearance", False)
+        reg = register_student(self.student, self.offering)
+        set_setting("registration.allow_drop", False)
+        resp = self.api("post", f"/api/registrations/{reg.id}/drop/", self.student.user)
+        self.assertEqual(resp.json()["code"], "drop_disabled")
+        self.assertEqual(self.api("post", f"/api/registrations/{reg.id}/drop/", self.registrar).status_code, 200)
+
+    def test_drop_is_allowed_by_default_and_student_can_register_again(self):
+        """Default rules: drop, then register again."""
+        set_setting("registration.require_fee_clearance", False)
+        reg = register_student(self.student, self.offering)
+        self.assertEqual(self.api("post", f"/api/registrations/{reg.id}/drop/", self.student.user).status_code, 200)
+        self.assertEqual(register_student(self.student, self.offering).status, "registered")
+
     def test_overpayment_and_duplicate_reference_refused(self):
         """Money rules still hold."""
         with self.assertRaises(DomainError):

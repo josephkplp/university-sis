@@ -66,6 +66,8 @@ def register_student(student, offering, kind="normal", enforce_fees=True):
     )
     semester = offering.semester
 
+    if not get_setting("registration.allow_register"):
+        raise DomainError("Your university does not let students register themselves; see the registry.", "register_disabled")
     if kind not in get_setting("registration.kinds"):
         raise DomainError(f"Unknown registration kind '{kind}'.", "bad_kind")
     if student.status != Student.Status.ACTIVE:

@@ -127,7 +127,7 @@ If a check fails you get a plain message (see [Chapter 10](#10-messages-you-may-
 
 **Core courses** of your programme are added **for you** once your fees are cleared. **Electives, retakes and similar choices are yours to make.**
 
-To leave a course, press **Drop** beside it. You can drop only while registration is open and before marks exist.
+To leave a course, press **Drop** beside it. You can drop only while registration is open and before marks exist. You can register again for a course you dropped. A university may switch off self-registration or self-dropping (see University rules); you are then told to go through the registry.
 
 ### 3.2 Seeing your results
 
@@ -324,6 +324,8 @@ The power applies **at that unit and below it**. Use **Remove** to end an assign
 | Maximum exam mark | The most a lecturer may enter for the exam | 60 |
 | Percent of invoice to be cleared | How much must be paid before course registration opens | 100 |
 | Block registration until fees cleared | Turn the fee check on or off | On |
+| Students may register themselves | When off, only the registry registers students and the Register button is hidden | On |
+| Students may drop themselves | When off, students cannot drop; the registry still can | On |
 | Kinds of registration | The choices a student sees when registering (comma separated) | normal, retake, supplementary, missed |
 | Student number template | How new numbers look | `{year}/{programme}/{seq:04d}` |
 

@@ -12,6 +12,7 @@ from access.mixins import UnitScopedWriteMixin
 from access.permissions import IsStudent, PermAccess
 from access.services import can, scope_for
 from core.exceptions import DomainError
+from core.settings_registry import get_setting
 
 from . import services
 from .models import Course, Curriculum, Offering, Registration, TimetableSlot
@@ -166,6 +167,8 @@ class RegistrationViewSet(viewsets.ReadOnlyModelViewSet):
         is_owner = registration.student.user_id == request.user.id
         if not is_owner and not can(request.user, "students.manage", registration.student.programme.unit):
             raise DomainError("You can only drop your own registrations.", "not_yours")
+        if is_owner and not get_setting("registration.allow_drop"):
+            raise DomainError("Your university does not let students drop courses themselves; see the registry.", "drop_disabled")
         return Response(RegistrationSerializer(services.drop_registration(registration)).data)
 
 
