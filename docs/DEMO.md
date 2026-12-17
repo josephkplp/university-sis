@@ -44,10 +44,11 @@ Every university account below uses the password **`Demo@12345`**.
 | Dean, Nursing, Midwifery and Health Sciences | `dean.health@niu.test` | |
 | Dean, International Development | `dean.development@niu.test` | |
 | Dean, Education and Social Sciences | `dean.education@niu.test` | |
-| Lecturer, Computing | `lecturer@niu.test` | Marks (draft, submit), teaching materials, a submission to mark |
+| Lecturer, Computing | `lecturer@niu.test` | Teaches CSC2101 and STA2101 this term (marks already submitted) |
 | Lecturers of the other faculties | `lecturer.business@niu.test`, `lecturer.health@niu.test`, `lecturer.development@niu.test`, `lecturer.education@niu.test` | |
 | Student, BSc Computer Science, year 2 | `student@niu.test` (Sarah Nansubuga, `2025/BSC-CS/0001`) | Courses, results and CGPA, fees (60% paid), help desk, transcript request |
-| Student who has not cleared fees | `brian.ssemakula@niu.test` (30% paid) | Registration refused by the 50% fee rule |
+| Student who has not cleared fees | `brian.ssemakula@niu.test` (30% paid) | His coordinator assigned his courses, but the 50% fee rule stops him accepting them |
+| Programme Coordinator, Computing | `coordinator.computing@niu.test` | Assigns the term's courses, decides drop requests, and teaches CSC2102 and CSC2103: marks (draft, submit), teaching materials, a submission to mark |
 | Other students | `joan.atim@niu.test`, `isaac.kato@niu.test` (BSc IT), `peter.okot@niu.test`, `esther.nambi@niu.test` (BBA), `mercy.akello@niu.test` (BSc Public Health), `samuel.wasswa@niu.test` (BA Development Studies), `ivan.mukasa@niu.test`, `patricia.nalwoga@niu.test` (BSc Software Engineering), `agnes.namata@niu.test`, `ritah.auma@niu.test` (Diploma in Nursing), `moses.tumusiime@niu.test` (BEd), `hellen.kyomuhendo@niu.test` (MBA) | |
 | Demo University administrator | `admin@demo.edu` | The second university |
 
@@ -105,16 +106,23 @@ University SIS is presented as a product sold by a company that manages universi
    (three terms approved, CGPA, Software Engineering marks still hidden because they are not approved),
    *Fees* (60% paid, statement, generate a payment reference, *Simulate the bank payment*), *Help desk*
    (the answered ticket), *Documents* (transcript request in progress).
-3. **Student who has not paid enough** (`brian.ssemakula@niu.test`): try to register a course; the
-   system refuses and says why (the 50% rule the university chose in the wizard).
-4. **Lecturer** (`lecturer@niu.test`): *Marks* for CSC2102 are drafts: change one, then **Submit**. Show
-   *Teaching*: materials and Joan's submitted project proposal.
+3. **Student who has not paid enough** (`brian.ssemakula@niu.test`): at NIU the programme coordinator
+   assigns each term's courses and the student accepts them. *Courses* shows the four courses the Computing
+   coordinator assigned to Brian; click **Accept** on one: the system refuses and says why (the 50% fee
+   rule the university chose in the wizard). Only this term's courses are listed; earlier terms are on
+   *Results*.
+4. **Lecturer** (`coordinator.computing@niu.test`: the Computing coordinator also teaches CSC2102):
+   *Marks*, choose CSC2102: a table with a row per student (number, name, coursework /40, exam /60, total,
+   grade, status). The marks are drafts: change one, **Save**, then **Submit**. Show *Teaching*: materials and
+   Joan's submitted project proposal.
 5. **Dean** (`dean.computing@niu.test`): *Approvals* lists the Algorithms results; approve one. It moves to
    the Registrar.
 6. **Registrar** (`registrar@niu.test`): approve it; the student now sees the grade. Then *Admissions*:
    four applications for January 2027. **Admit** one: the student number and a temporary password appear,
    and the first invoice is issued automatically. Show the *Document desk* and *Student tickets*.
-7. **Bursar** (`finance@niu.test`): *Fees & payments*: record Brian's payment; now he can register.
+7. **Bursar** (`finance@niu.test`): *Fees & payments*: record a payment for Brian that takes him past 50%
+   (UGX 300,000 or more). The automation rule *Enrol core courses once cleared* registers him for his four
+   courses at once: refresh Brian's *Courses* and *Timetable*.
 8. **Anyone** (no sign-in): http://niu.localhost/verify and enter **NIUX-2026-DEMO**: a genuine transcript.
 9. **Administrator** (`admin@niu.test`): *Students* and *Staff* are organised by faculty (a tab for each).
    On *Staff*, **Enrol staff**: e.g. a new Lecturer in Computing with a temporary password (or Google

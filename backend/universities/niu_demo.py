@@ -290,7 +290,7 @@ LECTURERS = {
 # in September 2026. (email, first, last, programme, how much of this term's fees is paid)
 CONTINUING = [
     ("student@niu.test", "Sarah", "Nansubuga", "BSC-CS", 0.6),
-    ("brian.ssemakula@niu.test", "Brian", "Ssemakula", "BSC-CS", 0.3),  # below the 50% rule: cannot register
+    ("brian.ssemakula@niu.test", "Brian", "Ssemakula", "BSC-CS", 0.3),  # below the 50% rule: cannot accept his courses
     ("joan.atim@niu.test", "Joan", "Atim", "BSC-CS", 1.0),
     ("isaac.kato@niu.test", "Isaac", "Kato", "BSC-IT", 1.0),
     ("peter.okot@niu.test", "Peter", "Okot", "BBA", 0.75),
@@ -554,6 +554,7 @@ def _history(d, past, offerings):
 def _current_term(d, current, offerings):
     """Fill the current term: fees part-paid, courses registered, results at every stage of approval."""
     from academics.services import build_student_number
+    from courses.services import assign_courses
     from results.models import Result
 
     term_index = len(PAST_TERMS)
@@ -562,10 +563,16 @@ def _current_term(d, current, offerings):
     for email, *_rest, programme, share in CONTINUING + NEW:
         student = d.students[email]
         _pay(student, current, share, f"NIU-2026-T1-{student.pk:04d}")
-        if share < 0.5:
-            continue  # the 50% clearance rule keeps them out of registration until they pay more
         year = 2 if student.entry_semester != current else 1
-        _register(student, offerings, term_index, CURRICULA[student.programme.code][(year, 1)])
+        codes = CURRICULA[student.programme.code][(year, 1)]
+        if share < 0.5:
+            # The coordinator has assigned the term's courses, but the 50% clearance rule stops the
+            # student accepting them until they pay more (the Brian part of the demonstration).
+            assign_courses(
+                [offerings[(term_index, code)] for code in codes], [student], by=d.users["coordinator.computing@niu.test"]
+            )
+            continue
+        _register(student, offerings, term_index, codes)
 
     # Results of second-year Computing students at different stages, for the approvals demonstration.
     computing = [d.students[e] for e in ("student@niu.test", "joan.atim@niu.test", "isaac.kato@niu.test")]

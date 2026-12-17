@@ -7,7 +7,7 @@ import SchoolIcon from "@mui/icons-material/SchoolOutlined";
 import SupportAgentIcon from "@mui/icons-material/SupportAgentOutlined";
 import { Alert, Box, Button, Card, CardActionArea, CardContent, Chip, LinearProgress, List, ListItem, ListItemText, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
-import { useMyOfferQuery, useMyClearanceQuery, useMyInvoicesQuery, useMyRegistrationsQuery, useMyWorkQuery, useNoticesQuery, useTranscriptQuery } from "../../api/api";
+import { useMyOfferQuery, useMyClearanceQuery, useMyInvoicesQuery, useMyRegistrationsQuery, useMyWorkQuery, useNoticesQuery, useSemestersQuery, useTranscriptQuery } from "../../api/api";
 import type { Profile } from "../../api/types";
 import { Empty } from "../../components/Page";
 import { ugx, when } from "../../lib/format";
@@ -28,13 +28,15 @@ export default function StudentHome({ profile }: { profile: Profile }) {
   const { data: notices } = useNoticesQuery();
   const { data: invoices } = useMyInvoicesQuery();
   const { data: regs } = useMyRegistrationsQuery();
+  const { data: semesters } = useSemestersQuery();
+  const current = semesters?.find((s) => s.is_current);
   const { data: work } = useMyWorkQuery();
   const { data: transcript } = useTranscriptQuery();
   const { data: clearance } = useMyClearanceQuery();
   const { data: offer } = useMyOfferQuery();
 
   const owing = invoices?.reduce((sum, i) => sum + Number(i.balance), 0) ?? 0;
-  const registered = regs?.filter((r) => r.status === "registered") ?? [];
+  const registered = regs?.filter((r) => r.status === "registered" && r.semester === current?.id) ?? [];
   const due = (work ?? [])
     .flatMap((b) => b.assignments.filter((a) => !a.my_submission).map((a) => ({ ...a, course: b.course_code })))
     .sort((a, b) => (a.due_at ?? "9").localeCompare(b.due_at ?? "9"))

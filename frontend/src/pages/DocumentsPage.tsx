@@ -9,6 +9,7 @@ import { useAppSelector } from "../app/hooks";
 import { errorText, useMeQuery, useMyClearanceQuery, useMyDocRequestsQuery, useCreateResultsStatementMutation, useMyDocumentsQuery, useRequestDocMutation, useSettingsQuery } from "../api/api";
 import type { DocRequest, IssuedDoc } from "../api/types";
 import { Async, Empty, Page } from "../components/Page";
+import { TranscriptTable } from "../components/GridTable";
 import { useToast } from "../components/Toast";
 import { when } from "../lib/format";
 
@@ -81,10 +82,8 @@ function PrintView({ doc, name, onClose }: { doc: IssuedDoc; name: string; onClo
             <Divider sx={{ mb: 2 }} />
             {t.terms.map((term) => (
               <Box key={term.term} sx={{ mb: 2 }}>
-                <Typography variant="subtitle2">{term.term} · GPA {term.gpa}</Typography>
-                {term.courses.map((c) => (
-                  <Typography key={`${c.course_code}${c.total}`} variant="body2">{c.course_code} {c.course_title} · {c.credits} cr · {c.total} · <b>{c.letter}</b>{c.counted ? "" : " (not counted)"}</Typography>
-                ))}
+                <Typography variant="subtitle2" sx={{ mb: 0.5 }}>{term.term}</Typography>
+                <TranscriptTable courses={term.courses} gpa={term.gpa} />
               </Box>
             ))}
           </Box>

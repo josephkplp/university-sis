@@ -307,12 +307,14 @@ def request_drop(registration, reason=""):
     """Record a student's request to drop; the coordinator decides.
 
     Raises:
-        DomainError: ``not_registered`` or ``has_results``.
+        DomainError: ``not_registered``, ``past_term`` or ``has_results``.
 
     """
-    registration = Registration.objects.select_for_update().get(pk=registration.pk)
+    registration = Registration.objects.select_for_update().select_related("offering__semester").get(pk=registration.pk)
     if registration.status != Registration.Status.REGISTERED:
         raise DomainError("This registration is not active.", "not_registered")
+    if not registration.offering.semester.is_current:
+        raise DomainError("This course belongs to a finished term; it can no longer be dropped.", "past_term")
     if hasattr(registration, "result"):
         raise DomainError("Marks already exist for this course.", "has_results")
     registration.drop_requested = True

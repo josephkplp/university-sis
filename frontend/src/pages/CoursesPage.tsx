@@ -24,7 +24,9 @@ export default function CoursesPage() {
   const [register, { isLoading }] = useRegisterMutation();
   const [drop] = useDropRegistrationMutation();
 
-  const registeredIds = new Set(mine.data?.filter((r) => r.status === "registered").map((r) => r.offering));
+  // Only this term's registrations: earlier terms are finished and belong on the Results page.
+  const thisTerm = (mine.data ?? []).filter((r) => r.semester === current?.id);
+  const registeredIds = new Set(thisTerm.filter((r) => r.status === "registered").map((r) => r.offering));
 
   const doRegister = async (offering: number) => {
     const res = await register({ offering, kind });
@@ -41,8 +43,8 @@ export default function CoursesPage() {
     if ("error" in res) toast.show(errorText(res.error), "error");
     else toast.show(accept ? "You have joined the course." : "Course declined.");
   };
-  const offered = mine.data?.filter((r) => r.status === "assigned") ?? [];
-  const waiting = mine.data?.filter((r) => r.status === "requested" || r.status === "rejected") ?? [];
+  const offered = thisTerm.filter((r) => r.status === "assigned");
+  const waiting = thisTerm.filter((r) => r.status === "requested" || r.status === "rejected");
 
   return (
     <Page title="Courses" subtitle={current ? `Semester ${current.year_label} · S${current.number}${current.registration_open ? "" : " (registration closed)"}` : undefined}>
@@ -82,9 +84,9 @@ export default function CoursesPage() {
       )}
       <Typography variant="h6" sx={{ mb: 1 }}>My registrations</Typography>
       <Async loading={mine.isLoading} error={mine.error}>
-        {mine.data?.some((r) => r.status === "registered") ? (
+        {thisTerm.some((r) => r.status === "registered") ? (
           <Stack spacing={1.5} sx={{ mb: 4 }}>
-            {mine.data.filter((r) => r.status === "registered").map((r) => (
+            {thisTerm.filter((r) => r.status === "registered").map((r) => (
               <Card key={r.id}><CardContent sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
                 <Stack sx={{ flex: 1, minWidth: 180 }}>
                   <Typography fontWeight={600}>{r.course_code} · {r.course_title}</Typography>
@@ -97,7 +99,7 @@ export default function CoursesPage() {
               </CardContent></Card>
             ))}
           </Stack>
-        ) : <Empty text="You have not registered for any course yet." />}
+        ) : <Empty text="You are not registered for any course this term yet." />}
       </Async>
 
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 4, mb: 1 }} spacing={2}>

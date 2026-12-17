@@ -318,6 +318,17 @@ class CoordinationTests(World):
         self.api("post", f"/api/registrations/{reg.id}/drop/", self.student.user, {})
         assert self.api("post", f"/api/registrations/{reg.id}/approve-drop/", self.coordinator).json()["status"] == "dropped"
 
+    def test_a_finished_term_course_cannot_be_dropped(self):
+        """Once the term is over, a student cannot even ask to drop its courses."""
+        reg = register_student(self.student, self.offering)
+        set_setting("registration.mode", "request")
+        self.semester.is_current = False
+        self.semester.save(update_fields=["is_current"])
+        out = self.api("post", f"/api/registrations/{reg.id}/drop/", self.student.user, {"reason": "Old course"}).json()
+        assert out["code"] == "past_term"
+        reg.refresh_from_db()
+        assert not reg.drop_requested
+
     def test_only_a_coordinator_in_scope_can_decide(self):
         """A plain lecturer, a student and a coordinator of another unit cannot decide or assign."""
         set_setting("registration.mode", "request")

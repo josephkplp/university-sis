@@ -373,9 +373,18 @@ class ExampleUniversityTests:
         assert fee_clearance(sarah, sarah.registrations.latest("pk").offering.semester)[0]
 
         brian = Student.objects.get(user__email="brian.ssemakula@niu.test")
-        assert not brian.registrations.filter(offering__semester__is_current=True).exists()
+        this_term = brian.registrations.filter(offering__semester__is_current=True)
+        assert set(this_term.values_list("status", flat=True)) == {"assigned"}  # offered, not joined
         reason = fee_clearance(brian, sarah.registrations.latest("pk").offering.semester)[1]
         assert " 50% of the invoice" in reason
+        from core.exceptions import DomainError
+        from courses.services import answer_assignment
+
+        try:
+            answer_assignment(this_term.first(), accept=True)
+            raise AssertionError("Brian should not be able to accept before paying 50%")
+        except DomainError as exc:
+            assert exc.code == "fees_not_cleared"
 
         statuses = set(Result.objects.values_list("status", flat=True))
         assert statuses == {"draft", "submitted", "approved"}

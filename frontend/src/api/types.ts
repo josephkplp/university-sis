@@ -62,7 +62,7 @@ export interface Offering {
 export interface PlanningView { semester: number; offerings: Offering[]; staff: { id: number; name: string; staff_number: string }[] }
 export interface TimetableRow { weekday: number; start_time: string; end_time: string; venue: string; course_code: string; course_title: string; lecturer_name: string; semester: number }
 export interface RegistrationRow {
-  id: number; student: number; offering: number; status: string; kind: string;
+  id: number; student: number; offering: number; status: string; kind: string; semester?: number;
   course_code: string; course_title: string; credits: number;
   drop_requested?: boolean; note?: string; student_name?: string; student_number?: string; status_label?: string;
 }
