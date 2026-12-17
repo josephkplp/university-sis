@@ -120,7 +120,10 @@ class MyPaymentInfoView(APIView):
 
     def get(self, request):
         """Return the instructions text shown under the PRN."""
-        return Response({"instructions": get_setting("fees.payment_instructions")})
+        return Response({
+            "instructions": get_setting("fees.payment_instructions"),
+            "plans": [{"code": c, "label": v[0]} for c, v in services.plans().items()],
+        })
 
 
 class GeneratePrnView(APIView):
@@ -135,6 +138,18 @@ class GeneratePrnView(APIView):
         data.is_valid(raise_exception=True)
         ref = services.generate_reference(invoice, data.validated_data.get("amount"))
         return Response(ReferenceSerializer(ref).data, status=201)
+
+
+class ChoosePlanView(APIView):
+    """``POST /api/me/invoices/<id>/plan/`` - the student chooses to pay in full or in instalments."""
+
+    permission_classes = [IsStudent]
+
+    def post(self, request, pk):
+        """Body: ``plan`` is ``full`` or ``instalments``. Refused once any money has been paid."""
+        invoice = get_object_or_404(Invoice.objects.filter(student=request.user.student), pk=pk)
+        invoice = services.choose_plan(invoice, request.data.get("plan"))
+        return Response(InvoiceSerializer(invoice).data)
 
 
 class SandboxPayView(APIView):

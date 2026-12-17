@@ -1,8 +1,8 @@
 /** Student: invoices, generate a PRN for the amount to pay, and see receipts. Payments post automatically. */
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
-import { Alert, Box, Button, Card, CardContent, Divider, LinearProgress, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Card, CardContent, Chip, Divider, LinearProgress, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { useState } from "react";
-import { errorText, useGeneratePrnMutation, useMyInvoicesQuery, usePaymentInfoQuery, useSandboxPayMutation } from "../api/api";
+import { errorText, useChoosePlanMutation, useGeneratePrnMutation, useMyInvoicesQuery, usePaymentInfoQuery, useSandboxPayMutation } from "../api/api";
 import type { Invoice } from "../api/types";
 import { Async, Empty, Page } from "../components/Page";
 import { useToast } from "../components/Toast";
@@ -15,11 +15,12 @@ const SANDBOX = config.paymentsSandbox;
 /** Group a PRN for easy reading aloud: 1234 5678 9012 3. */
 const spaced = (prn: string) => prn.replace(/(\d{4})(?=\d)/g, "$1 ");
 
-function InvoiceCard({ invoice, instructions }: { invoice: Invoice; instructions?: string }) {
+function InvoiceCard({ invoice, instructions, plans }: { invoice: Invoice; instructions?: string; plans?: { code: string; label: string }[] }) {
   const toast = useToast();
   const [amount, setAmount] = useState("");
   const [generate, { isLoading }] = useGeneratePrnMutation();
   const [sandbox, { isLoading: paying }] = useSandboxPayMutation();
+  const [choose] = useChoosePlanMutation();
   const pct = Math.min(100, (Number(invoice.paid) / Number(invoice.amount || 1)) * 100);
   const owed = Number(invoice.balance) > 0;
   const prn = invoice.active_prn;
@@ -29,6 +30,10 @@ function InvoiceCard({ invoice, instructions }: { invoice: Invoice; instructions
     if ("error" in res) return toast.show(errorText(res.error), "error");
     setAmount("");
     toast.show("PRN generated. Pay exactly this amount before it expires.");
+  };
+  const pick = async (plan: string) => {
+    const res = await choose({ invoice: invoice.id, plan });
+    toast.show("error" in res ? errorText(res.error) : plan === "full" ? "You will pay in full." : "Payment plan set.", "error" in res ? "error" : "success");
   };
   const simulate = async () => {
     if (!prn) return;
@@ -48,6 +53,29 @@ function InvoiceCard({ invoice, instructions }: { invoice: Invoice; instructions
         <Typography>Paid: <b>{ugx(invoice.paid)}</b></Typography>
         <Typography>Balance: <b>{ugx(invoice.balance)}</b></Typography>
       </Stack>
+
+      {!!plans?.length && owed && Number(invoice.paid) === 0 && (
+        <Box sx={{ mt: 2 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>How do you want to pay this term?</Typography>
+          <ToggleButtonGroup exclusive size="small" value={invoice.plan} onChange={(_, v) => v && pick(v)} aria-label="Payment plan">
+            <ToggleButton value="full">All at once</ToggleButton>
+            {plans?.map((p) => <ToggleButton key={p.code} value={p.code}>{p.label}</ToggleButton>)}
+          </ToggleButtonGroup>
+        </Box>
+      )}
+      {invoice.plan !== "full" && (
+        <Stack spacing={0.5} sx={{ mt: 2 }} aria-label="Payment schedule">
+          {invoice.schedule.map((p) => (
+            <Stack key={p.label} direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+              <Typography variant="body2">{p.label}{p.due ? ` · due ${p.due}` : ""}</Typography>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Typography variant="body2"><b>{ugx(p.amount)}</b></Typography>
+                <Chip size="small" label={p.done ? "Paid" : "Due"} color={p.done ? "success" : "default"} />
+              </Stack>
+            </Stack>
+          ))}
+        </Stack>
+      )}
 
       {owed && (
         <>
@@ -110,7 +138,7 @@ export default function FeesPage() {
         {data?.length ? (
           <Stack spacing={2}>
             <Alert severity="info" icon={false}>A PRN is for one amount and expires. Always pay exactly the amount shown, and keep your receipt number.</Alert>
-            {data.map((i) => <InvoiceCard key={i.id} invoice={i} instructions={info?.instructions} />)}
+            {data.map((i) => <InvoiceCard key={i.id} invoice={i} instructions={info?.instructions} plans={info?.plans} />)}
           </Stack>
         ) : <Empty text="You have no invoices yet." />}
       </Async>

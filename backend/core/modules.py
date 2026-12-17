@@ -18,7 +18,7 @@ MODULES = {
         "Admissions",
         "Applications, decisions, and a link for an existing admission portal to feed this system.",
         [],
-        [r"^applications(/|$)", r"^channel/applications(/|$)"],
+        [r"^applications(/|$)", r"^channel/applications(/|$)", r"^me/offer"],
     ),
     "fees": (
         "Fees and payments",

@@ -166,7 +166,7 @@ class ApplicationSerializer(serializers.ModelSerializer):
 
         model = Application
         fields = "__all__"
-        read_only_fields = ("status", "decision_note", "decided_by", "decided_at", "student")
+        read_only_fields = ("status", "decision_note", "decided_by", "decided_at", "student", "admission_stage", "conditions_met", "accepted_at")
 
 
 class DecisionSerializer(serializers.Serializer):

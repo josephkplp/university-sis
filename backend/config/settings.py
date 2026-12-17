@@ -30,6 +30,19 @@ if not DEBUG and SECRET_KEY == _DEV_SECRET:
     raise ImproperlyConfigured("Set DJANGO_SECRET_KEY when DJANGO_DEBUG is not 1.")
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", ".localhost,127.0.0.1").split(",")
 
+# --- Transport hardening (production only) ---------------------------------------------------------
+# Sign-in uses bearer tokens, not cookies, so these protect the little cookie traffic there is and
+# tell browsers to use HTTPS only. Redirecting plain HTTP is switched on with DJANGO_SSL_REDIRECT=1
+# where TLS ends at this server or at a proxy that sets X-Forwarded-Proto.
+if not DEBUG:
+    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SSL_REDIRECT", "0") == "1"
+SECURE_REFERRER_POLICY = "same-origin"
+
 # --- Applications -----------------------------------------------------------
 # SHARED_APPS tables live in the public schema; TENANT_APPS tables are created
 # in every university schema. `accounts` is in both: the public copy holds

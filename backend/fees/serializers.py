@@ -102,12 +102,13 @@ class InvoiceSerializer(serializers.ModelSerializer):
     student_number = serializers.CharField(source="student.student_number", read_only=True)
     payments = PaymentSerializer(many=True, read_only=True)
     active_prn = serializers.SerializerMethodField()
+    schedule = serializers.SerializerMethodField()
 
     class Meta:
         """Invoice fields plus derived money values and the receipts."""
 
         model = Invoice
-        fields = ("id", "student", "student_number", "semester", "amount", "paid", "balance", "due_date", "active_prn", "payments")
+        fields = ("id", "student", "student_number", "semester", "amount", "paid", "balance", "due_date", "plan", "schedule", "active_prn", "payments")
         read_only_fields = fields
 
     def get_active_prn(self, obj):
@@ -115,6 +116,10 @@ class InvoiceSerializer(serializers.ModelSerializer):
         ref = next((r for r in obj.references.all() if r.status == PaymentReference.Status.PENDING), None)
         data = ReferenceSerializer(ref).data if ref else None
         return None if data is None or data["expired"] else data
+
+    def get_schedule(self, obj):
+        """Return the invoice's payment schedule (one part for a full payment, several for instalments)."""
+        return services.payment_schedule(obj)
 
     def get_paid(self, obj):
         """Return the total paid as a string."""

@@ -3,8 +3,9 @@
 import datetime
 from decimal import Decimal
 
+import pytest
 from django.core.cache import cache
-from django_tenants.test.cases import FastTenantTestCase
+from django.db import connection
 from django_tenants.test.client import TenantClient
 
 from academics.models import OrgLevel, Programme, Semester, Staff, Student
@@ -22,38 +23,29 @@ from results.services import seed_default_degree_classes, seed_default_grade_ban
 PASSWORD = "S3cure-pass-123"
 
 
-class SISTestCase(FastTenantTestCase):
-    """A test case running inside the ``uni1`` university schema.
+class World:
+    """Base for tests that run inside the ``uni1`` university schema (plain pytest, no unittest).
 
     Hierarchy: School of Science > (Computing, Mathematics departments).
 
-    The ``uni1`` schema is created (and migrated) once per test database and
-    reused by every test class; each test runs in a transaction that is rolled
-    back, so tests still start from the same state. This, together with
-    ``manage.py test --parallel``, keeps the suite fast.
+    The ``uni1`` schema is created (and migrated) once per test session by the
+    ``university`` fixture in ``conftest.py`` and reused by every test; each test
+    runs in a database transaction that is rolled back, so every test starts from
+    the same state. Subclasses extend ``prepare`` (call ``super().prepare()``) to
+    add their own data; ``pytest-xdist`` runs files in parallel.
     """
 
-    @classmethod
-    def get_test_tenant_domain(cls):
-        """Hostname that routes to the test university."""
-        return "uni1.localhost"
+    @pytest.fixture(autouse=True)
+    def _world(self, db, university):
+        """Switch to the university's schema and seed it before each test."""
+        self.tenant = university
+        connection.set_tenant(university)
+        self.prepare()
+        yield
+        connection.set_schema_to_public()
 
-    @classmethod
-    def get_test_schema_name(cls):
-        """Return the schema name of the test university."""
-        return "uni1"
-
-    @classmethod
-    def setup_tenant(cls, tenant):
-        """Configure the test university's name and Google Workspace domain."""
-        tenant.name = "University One"
-        tenant.google_workspace_domain = "uni1.ac.ug"
-        tenant.google_client_id = "test-client-id"
-        return tenant
-
-    def setUp(self):
+    def prepare(self):
         """Seed the university's configuration and a small academic world."""
-        super().setUp()
         self.tenant.refresh_from_db()  # undo in-memory changes an earlier test made to the shared tenant
         cache.clear()  # reset login throttling between tests
         self.client = TenantClient(self.tenant)

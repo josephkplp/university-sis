@@ -33,10 +33,32 @@ def _number_format(value):
     if not isinstance(value, str) or "{seq" not in value:
         raise DomainError("The format must contain {seq}, e.g. {year}/{programme}/{seq:04d}.", "bad_setting")
     try:
-        value.format(year="2026", programme="BSC", seq=1)
+        value.format(year="2026", programme="BSC", seq=1, intake="JAN", univ="UNI")
     except (KeyError, IndexError, ValueError) as exc:
-        raise DomainError("Unknown placeholder. Use {year}, {programme} and {seq}.", "bad_setting") from exc
+        raise DomainError("Unknown placeholder. Use {year}, {intake}, {programme}, {univ} and {seq}.", "bad_setting") from exc
     return value
+
+
+def _text_list(value):
+    """Validate a possibly empty list of short texts."""
+    if not isinstance(value, list) or not all(isinstance(v, str) and v.strip() for v in value):
+        raise DomainError("Provide a list of lines.", "bad_setting")
+    return [v.strip() for v in value]
+
+
+def _text(value):
+    """Validate free text."""
+    if not isinstance(value, str):
+        raise DomainError("Provide text.", "bad_setting")
+    return value
+
+
+OFFER_LETTER = (
+    "{date}\n\n{name}\n\nRE: Admission to {programme} at {university}\n\nDear {first_name},\n\n"
+    "We are pleased to offer you admission to {programme}, a programme of {duration} starting on {start_date}. "
+    "Your registration number is {student_number}.\n\n{conditions}\n\n{payment_options}\n\n"
+    "Yours sincerely,\n{signatory}"
+)
 
 
 def _string_list(value):
@@ -47,6 +69,24 @@ def _string_list(value):
     if len(set(cleaned)) != len(cleaned):
         raise DomainError("Names must be unique.", "bad_setting")
     return cleaned
+
+
+def _plans(value):
+    """Validate payment plan lines: ``code | label | deposit % | parts | gap days``."""
+    lines = _text_list(value)
+    seen = set()
+    for line in lines:
+        bits = [b.strip() for b in line.split("|")]
+        if len(bits) != 5 or not bits[0].isidentifier() or bits[0] == "full" or bits[0] in seen:
+            raise DomainError(f"Plan line not understood: {line!r}. Use: code | label | deposit % | parts | days between.", "bad_setting")
+        try:
+            dep, parts, gap = int(bits[2]), int(bits[3]), int(bits[4])
+        except ValueError:
+            raise DomainError(f"Numbers expected in: {line!r}.", "bad_setting") from None
+        if not (1 <= dep <= 100 and 1 <= parts <= 24 and 1 <= gap <= 365):
+            raise DomainError(f"Numbers out of range in: {line!r}.", "bad_setting")
+        seen.add(bits[0])
+    return lines
 
 
 def _boolean(value):
@@ -142,6 +182,11 @@ DEFINITIONS = {
     ),
     "graduation.required_credits": (0, _number(0, 1000), "Credits a student must earn to receive a certificate (0 = not checked)"),
     "graduation.min_cgpa": (0, _number(0, 10), "Minimum CGPA to receive a certificate (0 = not checked)"),
+    "fees.payment_plans": (
+        ["instalments | 10% deposit, then 3 monthly parts | 10 | 3 | 30"], _plans,
+        "Ways to pay a term's fees besides all at once, one per line: code | label | deposit percent | number of parts | days between parts. Leave empty to allow only full payment",
+    ),
+    "fees.deposit_days": (7, _number(1, 60), "Days after choosing a plan within which the deposit is due"),
     "fees.prn_valid_days": (7, _number(1, 90), "Days a PRN stays valid after the student generates it"),
     "fees.payment_instructions": (
         "Generate a PRN for the amount you want to pay, then pay exactly that amount at a partner bank or mobile-money agent and quote the PRN.",
@@ -159,7 +204,18 @@ DEFINITIONS = {
         "Let continuing students generate a verifiable statement of their results themselves, with no approval",
     ),
     "support.response_hours": (48, _number(1, 720), "Hours within which the office should first reply to a help-desk ticket"),
-    "students.number_format": ("{year}/{programme}/{seq:04d}", _number_format, "Student number template"),
+    "students.number_format": (
+        "{year}/{programme}/{seq:04d}", _number_format,
+        "Student number template: {year}, {intake} (month of the intake, e.g. JAN), {programme}, {univ} and {seq}",
+    ),
+    "admissions.two_stage": (False, _boolean, "Admit provisionally first; full admission once every condition is met"),
+    "admissions.conditions": ([], _text_list, "Conditions to meet for full admission, one per line"),
+    "admissions.payment_options": ([], _text_list, "Fee payment options shown in the offer letter, one per line"),
+    "admissions.signatory": ("Academic Registrar", _text, "Who signs the offer letter"),
+    "admissions.offer_letter": (
+        OFFER_LETTER, _text,
+        "Offer letter text. Fields: {date} {name} {first_name} {programme} {duration} {start_date} {student_number} {university} {conditions} {payment_options} {signatory}",
+    ),
 }
 
 

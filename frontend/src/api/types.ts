@@ -86,6 +86,7 @@ export interface Reference {
 export interface Invoice {
   id: number; student: number; student_number: string; semester: number;
   amount: string; paid: string; balance: string; due_date: string | null;
+  plan: string; schedule: { label: string; due: string | null; amount: string; paid: string; done: boolean }[];
   active_prn: Reference | null; payments: Payment[];
 }
 export interface GradeBand { id?: number; letter: string; min_score: string | number; points: string | number; is_pass: boolean }

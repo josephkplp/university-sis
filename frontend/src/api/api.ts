@@ -309,13 +309,16 @@ export const api = createApi({
     }),
 
     // PRN payments
+    choosePlan: b.mutation<Invoice, { invoice: number; plan: string }>({
+      query: ({ invoice, plan }) => post(`/me/invoices/${invoice}/plan/`, { plan }), invalidatesTags: ["Fees"],
+    }),
     generatePrn: b.mutation<Reference, { invoice: number; amount?: string }>({
       query: ({ invoice, amount }) => post(`/me/invoices/${invoice}/prn/`, amount ? { amount } : {}), invalidatesTags: ["Fees"],
     }),
     sandboxPay: b.mutation<Payment, string>({
       query: (prn) => post(`/me/prn/${prn}/sandbox-pay/`), invalidatesTags: ["Fees", "Courses", "Notices"],
     }),
-    paymentInfo: b.query<{ instructions: string }, void>({ query: () => "/me/payment-info/" }),
+    paymentInfo: b.query<{ instructions: string; plans: { code: string; label: string }[] }, void>({ query: () => "/me/payment-info/" }),
     recordByPrn: b.mutation<Payment, { prn: string; amount: string; method: string; reference: string }>({
       query: (body) => post("/payments/by-prn/", body), invalidatesTags: ["Fees", "Courses"],
     }),
@@ -413,7 +416,7 @@ export const {
   useOfferingRegistrationsQuery, useOfferingResultsQuery, useEnterMarksMutation, useSubmitResultMutation,
   useTranscriptQuery, useMyInvoicesQuery, useInvoicesQuery, useRecordPaymentMutation, useIssueInvoicesMutation,
   useGradeBandsQuery, useReplaceGradeBandsMutation, useDegreeClassesQuery, useReplaceDegreeClassesMutation,
-  useGeneratePrnMutation, useSandboxPayMutation, usePaymentInfoQuery, useRecordByPrnMutation,
+  useGeneratePrnMutation, useChoosePlanMutation, useSandboxPayMutation, usePaymentInfoQuery, useRecordByPrnMutation,
   useChannelsQuery, useAddChannelMutation, useRevokeChannelMutation,
   useMyWorkQuery, useSubmitWorkMutation, useResourcesQuery, useAddResourceMutation, useDeleteResourceMutation,
   useAssignmentsOfQuery, useAddAssignment2Mutation, useSubmissionsOfQuery, useMarkSubmissionMutation,

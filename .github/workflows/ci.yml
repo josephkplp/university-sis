@@ -33,7 +33,7 @@ jobs:
       - run: ruff check .
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
-      - run: python manage.py test tests --noinput --parallel auto
+      - run: pytest tests -n auto --create-db --cov=. --cov-fail-under=70
 
   frontend:
     runs-on: ubuntu-latest

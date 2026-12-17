@@ -6,5 +6,5 @@ set -euo pipefail
 echo "== lint (ruff) ==";            ruff check .
 echo "== django system check ==";    python manage.py check
 echo "== missing migrations? ==";    python manage.py makemigrations --check --dry-run
-echo "== tests ==";                  python manage.py test tests --noinput --parallel auto
+echo "== tests ==";                  pytest tests -n auto --create-db --cov=. --cov-report=term:skip-covered --cov-fail-under=70
 echo "All checks passed."

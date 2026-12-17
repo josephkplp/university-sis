@@ -50,6 +50,8 @@ class Invoice(models.Model):
     semester = models.ForeignKey("academics.Semester", on_delete=models.PROTECT, related_name="invoices")
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     due_date = models.DateField(null=True, blank=True)
+    plan = models.CharField(max_length=12, default="full", help_text="full, or instalments (deposit then equal parts)")
+    plan_chosen_on = models.DateField(null=True, blank=True)
     issued_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -259,6 +259,19 @@ class ApplicationViewSet(viewsets.ModelViewSet):
         )
         return Response(StudentSerializer(student).data, status=201)
 
+    @action(detail=True, methods=["get"], url_path="offer-letter")
+    def offer_letter(self, request, pk=None):
+        """Return the offer letter for this applicant, written from the university's own text."""
+        return Response({"text": services.offer_letter(self.get_object())})
+
+    @action(detail=True, methods=["post"])
+    def condition(self, request, pk=None):
+        """Tick or untick one condition of a provisional admission: body ``condition`` and ``met``."""
+        application = self.get_object()
+        require(request.user, self.write_perm, application.programme.unit)
+        done = services.set_condition(application, str(request.data.get("condition", "")), bool(request.data.get("met")), request.user)
+        return Response(ApplicationSerializer(done).data)
+
     @action(detail=True, methods=["post"])
     def reject(self, request, pk=None):
         """Reject the application with an optional note."""
@@ -283,6 +296,24 @@ class MyStudentView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
+
+
+class MyOfferView(APIView):
+    """``/api/me/offer/`` - a student's own offer letter and conditions; ``POST`` accepts the offer."""
+
+    permission_classes = [IsStudent]
+
+    def get(self, request):
+        """Return the letter text and where each condition stands."""
+        application = Application.objects.filter(student=request.user.student).select_related("programme", "entry_semester").first()
+        if application is None:
+            return Response({"letter": "", "status": None})
+        return Response({"letter": services.offer_letter(application), "status": services.admission_status(application)})
+
+    def post(self, request):
+        """Accept the offer online."""
+        application = services.accept_offer(request.user.student)
+        return Response({"status": services.admission_status(application)})
 
 
 class ConfirmBiodataView(APIView):

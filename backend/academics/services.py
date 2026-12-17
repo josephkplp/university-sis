@@ -53,9 +53,13 @@ def set_current_semester(semester):
 
 def build_student_number(programme, entry_semester):
     """Return the next student number using the university's own template."""
+    from django.db import connection
+
     year = entry_semester.year_label[:4]
     sequence = next_number(f"student:{year}:{programme.code}")
-    return get_setting("students.number_format").format(year=year, programme=programme.code, seq=sequence)
+    intake = entry_semester.start_date.strftime("%b").upper()
+    univ = (getattr(connection.tenant, "short_name", "") or "UNI").upper()
+    return get_setting("students.number_format").format(year=year, programme=programme.code, seq=sequence, intake=intake, univ=univ)
 
 
 @transaction.atomic
@@ -100,6 +104,7 @@ def admit_application(application, decided_by, password=None, note=""):
     )
 
     application.status = Application.Status.ADMITTED
+    application.admission_stage = "provisional" if get_setting("admissions.two_stage") else "full"
     application.student = student
     application.decided_by = decided_by
     application.decided_at = timezone.now()
@@ -273,3 +278,96 @@ def receive_external_application(data, source):
         reject_application(application, None, data.get("note", "Rejected by the admission portal"))
     application.refresh_from_db()
     return application, created
+
+
+def offer_letter(application):
+    """Render the offer letter from the university's own text, filling in this applicant's details.
+
+    The university writes the letter under University rules (``admissions.offer_letter``);
+    unknown fields are left as they are, so a typo never breaks the page.
+    """
+    programme = application.programme
+    conditions = get_setting("admissions.conditions")
+    options = get_setting("admissions.payment_options")
+    numbered = "\n".join(f"{i}. {c}" for i, c in enumerate(conditions, start=1))
+    from django.db import connection
+
+    values = {
+        "date": timezone.localdate().strftime("%d %B %Y"),
+        "name": f"{application.first_name} {application.last_name}",
+        "first_name": application.first_name,
+        "programme": programme.name,
+        "duration": f"{programme.duration_semesters} terms",
+        "start_date": application.entry_semester.start_date.strftime("%d %B %Y"),
+        "student_number": application.student.student_number if application.student_id else "(given when you are admitted)",
+        "university": getattr(connection.tenant, "name", ""),
+        "conditions": ("To be fully admitted you must:\n" + numbered) if conditions else "",
+        "payment_options": ("Payment options:\n" + "\n".join(f"- {o}" for o in options)) if options else "",
+        "signatory": get_setting("admissions.signatory"),
+    }
+    text = get_setting("admissions.offer_letter")
+    for key, value in values.items():
+        text = text.replace("{" + key + "}", str(value))
+    return text
+
+
+def admission_status(application):
+    """Return where an admitted student stands: stage, each condition with met or not, and acceptance."""
+    conditions = get_setting("admissions.conditions")
+    met = set(application.conditions_met)
+    return {
+        "stage": application.admission_stage,
+        "accepted_at": application.accepted_at,
+        "conditions": [{"text": c, "met": c in met} for c in conditions],
+    }
+
+
+@transaction.atomic
+def set_condition(application, condition, met, by):
+    """Tick or untick one condition of a provisional admission; full admission follows once all are met and the offer is accepted.
+
+    Raises:
+        DomainError: ``not_provisional`` or ``unknown_condition``.
+
+    """
+    application = Application.objects.select_for_update().get(pk=application.pk)
+    if application.admission_stage != "provisional":
+        raise DomainError("This admission is not provisional.", "not_provisional")
+    conditions = get_setting("admissions.conditions")
+    if condition not in conditions:
+        raise DomainError("That is not one of the university's conditions.", "unknown_condition")
+    current = [c for c in application.conditions_met if c != condition]
+    application.conditions_met = [c for c in conditions if c in current or (met and c == condition)]
+    application.save(update_fields=["conditions_met"])
+    return _promote_if_ready(application)
+
+
+def _promote_if_ready(application):
+    """Make the admission full when the offer is accepted and every condition is met."""
+    conditions = get_setting("admissions.conditions")
+    if application.accepted_at and all(c in application.conditions_met for c in conditions):
+        application.admission_stage = "full"
+        application.save(update_fields=["admission_stage"])
+        from core.notifications import notify
+
+        notify(application.student.user, "You are now fully admitted", "Every condition of your offer has been met.")
+    return application
+
+
+@transaction.atomic
+def accept_offer(student):
+    """Accept the offer online (the student's signed acceptance and registration form).
+
+    Raises:
+        DomainError: ``no_offer`` when the student has no admission record here.
+
+    """
+    application = Application.objects.select_for_update().filter(student=student).first()
+    if application is None:
+        raise DomainError("There is no offer to accept.", "no_offer")
+    if not application.accepted_at:
+        application.accepted_at = timezone.now()
+        application.save(update_fields=["accepted_at"])
+    if application.admission_stage == "provisional":
+        application = _promote_if_ready(application)
+    return application

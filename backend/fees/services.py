@@ -12,7 +12,7 @@ from django.utils import timezone
 from academics.models import Student
 from core.exceptions import DomainError
 from core.notifications import notify
-from core.settings_registry import get_number
+from core.settings_registry import get_number, get_setting
 
 from .models import FeeCategory, FeeStructure, Invoice, Payment, PaymentChannel, PaymentReference
 from .prn import is_valid_prn
@@ -249,3 +249,62 @@ def fee_clearance(student, semester):
     if paid_percent >= required:
         return True, ""
     return False, f"Fees not cleared: {required.normalize():f}% of the invoice must be paid before registering."
+
+
+def plans():
+    """Return the university's payment plans as ``{code: (label, deposit %, parts, gap days)}``."""
+    out = {}
+    for line in get_setting("fees.payment_plans"):
+        code, label, dep, parts, gap = (b.strip() for b in line.split("|"))
+        out[code] = (label, int(dep), int(parts), int(gap))
+    return out
+
+
+def payment_schedule(invoice):
+    """Return the schedule of ``invoice``: due date, amount and whether each part is covered.
+
+    ``full`` has one part. Any other plan is one the university defined in
+    ``fees.payment_plans``: a deposit due within ``fees.deposit_days`` of choosing it, then
+    equal parts spaced by the plan's gap. Money paid is counted against the parts in order,
+    and the last part takes any rounding difference so the parts add up to the invoice.
+    """
+    total, paid = invoice.amount, amount_paid(invoice)
+    plan = plans().get(invoice.plan)
+    if plan is None:
+        parts = [("Full payment", invoice.due_date, total)]
+    else:
+        _, pct, count, gap = plan
+        start = (invoice.plan_chosen_on or timezone.localdate()) + timedelta(days=int(get_setting("fees.deposit_days")))
+        deposit = (total * Decimal(pct) / 100).quantize(Decimal("1"))
+        rest = total - deposit
+        each = (rest / count).quantize(Decimal("1"))
+        parts = [("Deposit", start, deposit)]
+        for i in range(1, count + 1):
+            amount = each if i < count else (rest - each * (count - 1)).quantize(Decimal("1"))
+            parts.append((f"Instalment {i} of {count}", start + timedelta(days=i * gap), amount))
+    schedule, remaining = [], paid
+    for label, due, amount in parts:
+        covered = min(remaining, amount)
+        remaining -= covered
+        schedule.append({"label": label, "due": due, "amount": str(amount), "paid": str(covered), "done": covered >= amount})
+    return schedule
+
+
+@transaction.atomic
+def choose_plan(invoice, plan):
+    """Let the student pick ``full`` or one of the university's own plans, before any payment.
+
+    Raises:
+        DomainError: ``bad_plan`` (not one of this university's plans) or ``plan_locked``
+            (money has already been paid, so the plan cannot change).
+
+    """
+    invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
+    if plan != "full" and plan not in plans():
+        raise DomainError("That is not a payment plan this university offers.", "bad_plan")
+    if amount_paid(invoice) > 0:
+        raise DomainError("The plan cannot change once a payment has been made.", "plan_locked")
+    invoice.plan = plan
+    invoice.plan_chosen_on = timezone.localdate()
+    invoice.save(update_fields=["plan", "plan_chosen_on"])
+    return invoice

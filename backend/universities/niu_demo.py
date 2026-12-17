@@ -662,3 +662,18 @@ def fill():
     from core.settings_registry import set_setting
 
     set_setting("registration.mode", "assigned")
+    # NIU's own admission rules, as in its provisional admission letter and acceptance form.
+    set_setting("admissions.two_stage", True)
+    set_setting("admissions.conditions", [
+        "Fill, sign and submit the acceptance and registration form",
+        "Submit certified copies of your A-level and O-level certificates",
+        "Pay the deposit or the full fees for the term",
+    ])
+    set_setting("admissions.payment_options", [
+        "Pay all the fees for the term at once (recommended)",
+        "Pay a 10% deposit within one week, then the rest in instalments",
+    ])
+    set_setting("admissions.signatory", "Academic Registrar")
+    set_setting("fees.payment_plans", [
+        "instalments | 10% deposit within one week, then 3 monthly payments | 10 | 3 | 30",
+    ])
