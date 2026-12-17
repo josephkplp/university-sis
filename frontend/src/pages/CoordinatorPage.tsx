@@ -1,7 +1,7 @@
 /** Coordinator: assign the term's courses to a programme's students, and accept or reject requests. */
-import { Alert, Box, Button, Card, CardContent, Checkbox, Chip, FormControlLabel, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Card, CardContent, Checkbox, Chip, FormControlLabel, LinearProgress, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { useState } from "react";
-import { errorText, useAssignCoursesMutation, useCoordinationOptionsQuery, useCoordinationQueueQuery, useDecideRegistrationMutation } from "../api/api";
+import { errorText, useAssignCoursesMutation, useCoordinationOptionsQuery, useCoordinationProgressQuery, useProposeCoursesMutation, useUploadModulesMutation, useCoordinationQueueQuery, useDecideRegistrationMutation } from "../api/api";
 import { Async, Empty, Page } from "../components/Page";
 import { useToast } from "../components/Toast";
 
@@ -13,6 +13,10 @@ export default function CoordinatorPage() {
   const [decide] = useDecideRegistrationMutation();
   const [programme, setProgramme] = useState<number | "">("");
   const [chosen, setChosen] = useState<number[]>([]);
+  const [mapText, setMapText] = useState("");
+  const [upload] = useUploadModulesMutation();
+  const [propose] = useProposeCoursesMutation();
+  const overview = useCoordinationProgressQuery(programme === "" ? 0 : programme, { skip: programme === "" });
   const [reasons, setReasons] = useState<Record<number, string>>({});
 
   const send = async () => {
@@ -20,6 +24,24 @@ export default function CoordinatorPage() {
     const res = await assign({ programme, offerings: chosen });
     if ("error" in res) toast.show(errorText(res.error), "error");
     else toast.show(`Offered to students: ${res.data.assigned}. Skipped (already offered or registered): ${res.data.skipped}.`);
+  };
+  /** Read lines "CODE, stage, core|elective, terms" (terms like 1+3, blank for every term). */
+  const parseMap = () =>
+    mapText.split("\n").map((l) => l.trim()).filter(Boolean).map((line) => {
+      const [code, stage, kind, terms] = line.split(",").map((x) => x.trim());
+      return { code, stage: Number(stage) || 1, is_core: (kind ?? "core").toLowerCase() !== "elective", offered_terms: (terms ?? "").split("+").map(Number).filter(Boolean) };
+    });
+  const saveMap = async () => {
+    if (programme === "") return;
+    const res = await upload({ programme, modules: parseMap() });
+    if ("error" in res) toast.show(errorText(res.error), "error");
+    else toast.show(`Module map saved: ${res.data.saved} modules.`);
+  };
+  const proposeAll = async () => {
+    if (programme === "") return;
+    const res = await propose({ programme });
+    if ("error" in res) toast.show(errorText(res.error), "error");
+    else toast.show(`Next courses offered to ${res.data.students} students (${res.data.assigned} offers, ${res.data.skipped} skipped).`);
   };
   const act = async (id: number, action: "approve" | "reject" | "approve-drop" | "reject-drop") => {
     const res = await decide({ id, action, note: reasons[id] ?? "" });
@@ -65,6 +87,33 @@ export default function CoordinatorPage() {
           </CardContent></Card>
         )}
       </Async>
+
+      {programme !== "" && (
+        <Card sx={{ mb: 3 }}><CardContent>
+          <Typography variant="h6" sx={{ mb: 0.5 }}>Module map of the programme</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+            Submit all modules once. One per line: <b>code, stage, core or elective, terms</b>. Stage 1 is first. Terms are the trimesters the module runs in, joined with +, or blank for every term. Example: <code>CS201, 2, core, 1+3</code>. Students then move along the map by passing modules, whenever they joined.
+          </Typography>
+          <TextField multiline minRows={4} fullWidth value={mapText} onChange={(e) => setMapText(e.target.value)} placeholder={"CS101, 1, core\nCS102, 2, core\nCS103, 2, core, 2\nCS150, 3, elective"} />
+          <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+            <Button variant="contained" disabled={!mapText.trim()} onClick={saveMap}>Save module map</Button>
+            <Button variant="outlined" onClick={proposeAll}>Offer each student their next courses</Button>
+          </Stack>
+          {overview.data && overview.data.students.length > 0 && (
+            <Box sx={{ mt: 2 }}>
+              <Typography variant="subtitle2" sx={{ mb: 1 }}>Where each student is ({overview.data.modules} modules in the map)</Typography>
+              <Stack spacing={1}>
+                {overview.data.students.map((s) => (
+                  <Box key={s.id}>
+                    <Typography variant="body2"><b>{s.name}</b> · {s.student_number} · {s.modules_passed}/{s.modules_total} passed{s.failed ? ` · ${s.failed} to retake` : ""} · next: {s.proposed.join(", ") || "nothing available"}</Typography>
+                    <LinearProgress variant="determinate" value={s.percent} sx={{ height: 6, borderRadius: 3 }} />
+                  </Box>
+                ))}
+              </Stack>
+            </Box>
+          )}
+        </CardContent></Card>
+      )}
 
       <Async loading={queue.isLoading} error={queue.error}>
         <Typography variant="h6" sx={{ mb: 1 }}>Requests to register</Typography>

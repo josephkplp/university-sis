@@ -34,13 +34,15 @@ class Curriculum(models.Model):
     year_of_study = models.PositiveSmallIntegerField(default=1)
     semester_number = models.PositiveSmallIntegerField(default=1)
     is_core = models.BooleanField(default=True)
+    stage = models.PositiveSmallIntegerField(default=1, help_text="Order in the programme: 1 is first. Not tied to the calendar.")
+    offered_terms = models.JSONField(default=list, blank=True, help_text="Term numbers the module runs in; empty means every term")
 
     class Meta:
         """A course appears once per programme; order by year and semester."""
 
         verbose_name_plural = "curricula"
         constraints = [models.UniqueConstraint(fields=["programme", "course"], name="uniq_curriculum")]
-        ordering = ["programme", "year_of_study", "semester_number", "course"]
+        ordering = ["programme", "stage", "year_of_study", "semester_number", "course"]
 
 
 class Offering(models.Model):

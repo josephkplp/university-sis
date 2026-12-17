@@ -18,6 +18,7 @@ export interface Profile {
   is_student: boolean;
   must_change_password: boolean;
   setup_complete?: boolean;
+  modules?: string[];
   university: string;
   assignments: Assignment[];
   permissions: string[];
@@ -33,6 +34,19 @@ export interface OrgLevel { id: number; name: string; rank: number }
 export interface OrgUnit {
   id: number; name: string; code: string; level: number; level_name: string;
   parent: number | null; children?: OrgUnit[];
+}
+export interface ModuleInfo { key: string; name: string; description: string; requires: string[]; enabled: boolean }
+export interface ModuleRow {
+  curriculum: number; course: number; code: string; title: string; credits: number; stage: number; is_core: boolean;
+  offered_terms: number[]; state: "passed" | "failed" | "in_progress" | "offered" | "remaining"; reason: string; proposed: boolean;
+}
+export interface Progress {
+  modules: ModuleRow[]; proposal: (ModuleRow & { offering: number })[];
+  summary: { modules_total: number; modules_passed: number; credits_total: number; credits_passed: number; failed: number; core_remaining: number; percent: number };
+}
+export interface CoordinationProgress {
+  programme: string; modules: number;
+  students: { id: number; name: string; student_number: string; modules_passed: number; modules_total: number; failed: number; core_remaining: number; percent: number; proposed: string[] }[];
 }
 export interface CoordinationOptions {
   programmes: { id: number; name: string; students: number }[];

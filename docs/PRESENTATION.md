@@ -37,10 +37,14 @@ If the live system fails, say so calmly and use slides 9 to 12 (they carry real 
 
 | Question | Answer |
 | --- | --- |
+| How does it handle trimester universities where students join at any time? | The programme is a map of modules (stage, prerequisites, the trimesters each runs in). Progress comes from approved results, and each student's next courses are proposed from what they have not passed, whatever their intake date. The coordinator submits the modules once. |
+| What if a university already has an admission portal? | Keep it. Admissions is a module that can be off, or on with an admission-portal key so the portal reports each applicant here. The same reference updates the same record, and an admitted applicant gets a student number that the portal can read back. |
+| Can a university adopt only some parts? | Yes. Seven modules can be switched on or off, with their needs enforced. A part that is off is hidden and its API refuses; nothing is lost. The setup wizard asks which to start with. |
+| Where are the Vice Chancellor and Chancellor? | They are ready-made roles (with the two Deputy Vice Chancellors and the University Secretary), editable like any role and usable in approval chains. |
 | Why one schema per university? | A missing filter cannot leak another university's data, at moderate cost on one database. Tokens are also bound to one university. |
 | How do you stop a person approving their own marks? | The requester cannot decide, one person cannot approve two steps of a request, and the chain is copied into the request when it starts. |
 | What if a bank sends the same payment twice? | Reports are idempotent on the partner's own reference, so a repeat returns the first receipt. A PRN is for one exact amount and expires. |
-| What was actually tested? | 147 back-end tests (including tenant isolation), 10 front-end tests, lint, migration and type checks, and a scripted run of the whole student life cycle. |
+| What was actually tested? | 164 back-end tests (including tenant isolation), 10 front-end tests, lint, migration and type checks, and a scripted run of the whole student life cycle. |
 | Why is there no usability score? | The study has not been run yet. It will be run with volunteers under supervision; research question RQ6 stays open until then. |
 | Is the public verification page safe? | It returns only name, programme, classification, date and validity, is rate limited, and shows when a document has been withdrawn. |
 | Does NIU use this system? | No. NIU is the example of the kind of university it is designed for; only public information about NIU is used. |

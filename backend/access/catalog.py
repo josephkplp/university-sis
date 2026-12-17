@@ -60,6 +60,23 @@ DEFAULT_ROLES = {
         ["marks.enter", "students.view", "registration.coordinate"],
         False,
     ),
+    "chancellor": ("Chancellor", ["staff.view", "students.view", "results.view", "approvals.act"], False),
+    "vice_chancellor": (
+        "Vice Chancellor",
+        ["structure.manage", "staff.view", "students.view", "results.view", "fees.view", "approvals.act", "requests.create"],
+        False,
+    ),
+    "dvc_academic": (
+        "Deputy Vice Chancellor (Academic Affairs)",
+        ["structure.manage", "staff.view", "students.view", "results.view", "approvals.act", "requests.create"],
+        False,
+    ),
+    "dvc_finance_admin": (
+        "Deputy Vice Chancellor (Finance and Administration)",
+        ["staff.view", "students.view", "fees.view", "approvals.act", "requests.create"],
+        False,
+    ),
+    "university_secretary": ("University Secretary", ["staff.view", "students.view", "approvals.act"], False),
     "finance": (
         "Finance Officer",
         ["fees.view", "fees.manage", "payments.record", "students.view", "clearance.manage", "channels.manage"],

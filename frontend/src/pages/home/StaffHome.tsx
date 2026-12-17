@@ -8,7 +8,7 @@ import { useApplicationsQuery, useCoordinationQueueQuery, useDocDeskQuery, useIn
 import type { Profile } from "../../api/types";
 import { Empty } from "../../components/Page";
 import { when } from "../../lib/format";
-import { can, canAny } from "../../lib/permissions";
+import { can, canAny, pageOn } from "../../lib/permissions";
 
 type Kind = "admin" | "registrar" | "finance" | "admissions" | "coordinator" | "lecturer" | "staff";
 
@@ -55,7 +55,7 @@ export default function StaffHome({ profile }: { profile: Profile }) {
   if (kind === "admissions") stats.push({ label: "Applications to decide", value: (apps ?? []).filter((a) => a.status === "submitted").length, to: "/admissions" });
 
   const actions: Record<Kind, { to: string; label: string }[]> = {
-    admin: [{ to: "/setup", label: "Setup wizard" }, { to: "/settings", label: "University rules" }, { to: "/people", label: "People" }, { to: "/roles", label: "Roles" }, { to: "/structure", label: "Structure" }, { to: "/flows", label: "Approval chains" }],
+    admin: [{ to: "/modules", label: "Modules" }, { to: "/setup", label: "Setup wizard" }, { to: "/settings", label: "University rules" }, { to: "/people", label: "People" }, { to: "/roles", label: "Roles" }, { to: "/structure", label: "Structure" }, { to: "/flows", label: "Approval chains" }],
     registrar: [{ to: "/desk", label: "Document desk" }, { to: "/students", label: "Students" }, { to: "/grading", label: "Grading" }, { to: "/approvals", label: "Approvals" }, { to: "/tickets", label: "Tickets" }],
     finance: [{ to: "/payments", label: "Fees & payments" }, { to: "/channels", label: "Payment channels" }, { to: "/approvals", label: "Approvals" }],
     admissions: [{ to: "/admissions", label: "Applications" }, { to: "/students", label: "Students" }, { to: "/approvals", label: "Approvals" }],
@@ -63,7 +63,7 @@ export default function StaffHome({ profile }: { profile: Profile }) {
     lecturer: [{ to: "/marks", label: "Enter marks" }, { to: "/teaching", label: "Teaching & coursework" }, { to: "/approvals", label: "Approvals" }, { to: "/profile", label: "My profile" }],
     staff: [{ to: "/approvals", label: "Approvals" }, { to: "/profile", label: "My profile" }],
   };
-  const shortcuts = actions[kind].filter((a) => canAccess(profile, a.to));
+  const shortcuts = actions[kind].filter((a) => canAccess(profile, a.to) && pageOn(profile, a.to));
 
   return (
     <Box>
@@ -121,7 +121,7 @@ function canAccess(p: Profile, to: string) {
     "/structure": ["structure.manage"], "/flows": ["settings.manage"], "/desk": ["documents.manage", "clearance.manage"],
     "/students": ["students.view"], "/grading": ["grading.manage"], "/approvals": ["approvals.act"], "/tickets": ["tickets.handle"],
     "/payments": ["payments.record", "fees.view"], "/channels": ["channels.manage"], "/admissions": ["admissions.manage"],
-    "/marks": ["marks.enter", "marks.override"], "/coordination": ["registration.coordinate"], "/teaching": ["marks.enter", "marks.override"],
+    "/marks": ["marks.enter", "marks.override"], "/modules": ["settings.manage"], "/coordination": ["registration.coordinate"], "/teaching": ["marks.enter", "marks.override"],
   };
   return !need[to] || canAny(p, ...need[to]);
 }

@@ -323,3 +323,196 @@ class CoordinationTests(SISTestCase):
         self.assertEqual(self.api("post", f"/api/registrations/{reg.id}/approve/", self.lecturer_user).status_code, 404)
         self.assertEqual(self.api("post", f"/api/registrations/{reg.id}/approve/", self.student.user).json()["code"], "forbidden")
         self.assertEqual(self.api("post", "/api/coordination/assign/", self.lecturer_user, {"offerings": [self.offering.id], "programme": self.programme.id}).json()["code"], "forbidden")
+
+
+class ModuleMapTests(SISTestCase):
+    """Rolling intake: progress is tracked by modules completed, and the next term is proposed from it."""
+
+    def setUp(self):
+        """Create a coordinator, a student, and four modules where CS102 needs CS101 and CS103 runs only in term 2."""
+        super().setUp()
+        set_setting("registration.require_fee_clearance", False)
+        self.coordinator = self.make_user("coord@uni1.ac.ug", "coordinator", self.cs, "member")
+        self.student = self.make_student()
+        self.o101 = self.make_offering("CS101")
+        self.o102 = self.make_offering("CS102")
+        self.o103 = self.make_offering("CS103")
+        self.o104 = self.make_offering("CS104")
+        self.o102.course.prerequisites.add(self.o101.course)
+        self.semester.number = 1
+        self.semester.save()
+
+    def _upload(self):
+        """Submit the whole module map the way a coordinator does."""
+        return self.api("post", "/api/coordination/curriculum/", self.coordinator, {
+            "programme": self.programme.id,
+            "modules": [
+                {"code": "CS101", "stage": 1, "is_core": True},
+                {"code": "CS102", "stage": 2, "is_core": True},
+                {"code": "CS103", "stage": 2, "is_core": True, "offered_terms": [2]},
+                {"code": "CS104", "stage": 3, "is_core": False},
+            ],
+        })
+
+    def _pass(self, offering, passed=True):
+        """Give the student an approved result for an offering."""
+        reg = Registration.objects.create(student=self.student, offering=offering, status="registered")
+        Result.objects.create(registration=reg, coursework=40, exam=50 if passed else 0, total=90 if passed else 40,
+                              letter="A" if passed else "F", points=5 if passed else 0, passed=passed, status="approved")
+
+    def test_coordinator_submits_all_modules_at_once(self):
+        """One upload builds the whole module map; unknown codes stop it completely."""
+        self.assertEqual(self._upload().json(), {"saved": 4})
+        bad = self.api("post", "/api/coordination/curriculum/", self.coordinator,
+                       {"programme": self.programme.id, "modules": [{"code": "NOPE9", "stage": 1}]})
+        self.assertEqual(bad.json()["code"], "unknown_courses")
+
+    def test_new_student_is_proposed_only_what_they_can_take_now(self):
+        """Day one: CS101 only (CS102 needs it, CS103 does not run this term, CS104 is an elective)."""
+        self._upload()
+        progress = self.api("get", "/api/me/progress/", self.student.user).json()
+        self.assertEqual([p["code"] for p in progress["proposal"]], ["CS101"])
+        reasons = {m["code"]: m["reason"] for m in progress["modules"]}
+        self.assertIn("Needs CS101", reasons["CS102"])
+        self.assertEqual(reasons["CS103"], "Does not run this term")
+        self.assertEqual(reasons["CS104"], "Elective: you choose")
+
+    def test_after_passing_the_next_modules_open_up_and_failures_come_first(self):
+        """Passing CS101 opens CS102; a failed module is proposed ahead of new ones."""
+        self._upload()
+        self._pass(self.o101)
+        progress = self.api("get", "/api/me/progress/", self.student.user).json()
+        self.assertEqual([p["code"] for p in progress["proposal"]], ["CS102"])
+        self.assertEqual(progress["summary"]["modules_passed"], 1)
+        self._pass(self.o102, passed=False)
+        again = self.api("get", "/api/me/progress/", self.student.user).json()
+        self.assertEqual(again["modules"][1]["state"], "failed")
+        self.assertEqual(again["proposal"][0]["code"], "CS102")
+
+    def test_two_students_who_joined_at_different_times_get_different_next_courses(self):
+        """Intake date does not matter: each student is proposed from their own record."""
+        self._upload()
+        other = self.make_student("late@uni1.ac.ug", "2026/BSC-CS/0002")
+        self._pass(self.o101)
+        resp = self.api("post", "/api/coordination/propose/", self.coordinator, {"programme": self.programme.id})
+        self.assertEqual(resp.json()["students"], 2)
+        self.assertEqual(Registration.objects.get(student=self.student, offering=self.o102).status, "assigned")
+        self.assertEqual(Registration.objects.get(student=other, offering=self.o101).status, "assigned")
+        self.assertFalse(Registration.objects.filter(student=other, offering=self.o102).exists())
+
+    def test_proposal_respects_the_credit_limit(self):
+        """A student is never proposed more than the programme's credit limit."""
+        self._upload()
+        self.programme.max_credits_per_semester = 3
+        self.programme.save()
+        self.assertEqual(len(self.api("get", "/api/me/progress/", self.student.user).json()["proposal"]), 1)
+
+    def test_coordinator_overview_lists_each_student(self):
+        """The coordinator sees every student's position and what is proposed for them."""
+        self._upload()
+        out = self.api("get", f"/api/coordination/progress/?programme={self.programme.id}", self.coordinator).json()
+        self.assertEqual(out["modules"], 4)
+        self.assertEqual(out["students"][0]["proposed"], ["CS101"])
+
+    def test_only_a_coordinator_in_scope_can_submit_modules(self):
+        """A lecturer cannot rewrite a programme's module map."""
+        resp = self.api("post", "/api/coordination/curriculum/", self.lecturer_user,
+                        {"programme": self.programme.id, "modules": [{"code": "CS101", "stage": 1}]})
+        self.assertEqual(resp.json()["code"], "forbidden")
+
+
+class AdministrationRoleTests(SISTestCase):
+    """The university's administrative leadership exists as ordinary, editable roles."""
+
+    def test_leadership_roles_are_seeded(self):
+        """Chancellor, Vice Chancellor, both DVCs and the University Secretary are available."""
+        from access.catalog import DEFAULT_ROLES
+
+        for code in ("chancellor", "vice_chancellor", "dvc_academic", "dvc_finance_admin", "university_secretary"):
+            self.assertIn(code, DEFAULT_ROLES)
+        self.assertIn("approvals.act", DEFAULT_ROLES["vice_chancellor"][1])
+        self.assertNotIn("fees.manage", DEFAULT_ROLES["chancellor"][1])
+
+
+class ModuleTests(SISTestCase):
+    """A university adds only the parts it needs; a part that is off answers 'module_disabled'."""
+
+    def _modules(self, keys):
+        """Set the enabled modules as the administrator would."""
+        return self.api("put", "/api/modules/", self.admin, {"enabled": keys})
+
+    def test_everything_is_on_by_default_and_profile_lists_it(self):
+        """A new university has every module; the profile tells the screens what to show."""
+        profile = self.api("get", "/api/me/", self.admin).json()
+        self.assertIn("admissions", profile["modules"])
+        self.assertEqual(len(self.api("get", "/api/modules/", self.admin).json()), 7)
+
+    def test_switching_a_module_off_closes_its_api_and_back_on_restores_it(self):
+        """Fees off: its endpoints answer module_disabled; nothing else changes; on again works."""
+        self._modules(["admissions", "courses", "results", "learning", "documents", "helpdesk"])
+        resp = self.api("get", "/api/invoices/", self.admin)
+        self.assertEqual((resp.status_code, resp.json()["code"]), (404, "module_disabled"))
+        self.assertEqual(self.api("get", "/api/students/", self.admin).status_code, 200)
+        self._modules(["admissions", "fees", "courses", "results", "learning", "documents", "helpdesk"])
+        self.assertEqual(self.api("get", "/api/invoices/", self.admin).status_code, 200)
+
+    def test_a_module_cannot_be_on_without_what_it_needs(self):
+        """Results needs Courses; the administrator is told, not left with a broken system."""
+        resp = self._modules(["results"])
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("needs", resp.json()["detail"])
+
+    def test_only_the_administrator_changes_modules(self):
+        """A lecturer can read the list but not change it."""
+        self.assertEqual(self.api("put", "/api/modules/", self.lecturer_user, {"enabled": []}).status_code, 403)
+
+    def test_public_verification_stays_available_with_documents_off(self):
+        """Employers can still check a code that was already issued."""
+        self._modules(["admissions", "fees", "courses", "results", "learning", "helpdesk"])
+        self.assertNotEqual(self.client.get("/api/verify/AAAA-BBBB-CCCC/").status_code, 404)
+
+
+class ExternalAdmissionPortalTests(SISTestCase):
+    """A university's own admission portal keeps working and reports to this system with a key."""
+
+    def setUp(self):
+        """Create an admissions-portal key and a bank key."""
+        super().setUp()
+        from fees.services import create_channel
+
+        self.portal_key = create_channel("Our admission portal", "admissions")[1]
+        self.bank_key = create_channel("Some bank", "bank")[1]
+        self.body = {"external_reference": "PORTAL-77", "first_name": "Ann", "last_name": "Auma", "email": "ann@example.org",
+                     "programme": self.programme.code, "status": "submitted"}
+
+    def _post(self, body, key=None):
+        """Call the portal endpoint with a channel key."""
+        return self.client.post("/api/channel/applications/", body, content_type="application/json",
+                                HTTP_AUTHORIZATION=f"Channel {key or self.portal_key}")
+
+    def test_portal_reports_an_applicant_and_repeating_is_safe(self):
+        """First call creates (201), a repeat updates the same record (200)."""
+        self.assertEqual(self._post(self.body).status_code, 201)
+        again = self._post(self.body)
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(Application.objects.filter(external_reference="PORTAL-77").count(), 1)
+        self.assertEqual(Application.objects.get(external_reference="PORTAL-77").source, "Our admission portal")
+
+    def test_admitted_applicant_becomes_a_traceable_student(self):
+        """Admitted in the portal means a student number here, and the portal can ask for it."""
+        resp = self._post({**self.body, "status": "admitted", "password": "Welcome#2026"})
+        self.assertEqual(resp.json()["status"], "admitted")
+        self.assertTrue(resp.json()["student_number"])
+        got = self.client.get("/api/channel/applications/PORTAL-77/", HTTP_AUTHORIZATION=f"Channel {self.portal_key}")
+        self.assertEqual(got.json()["student_number"], resp.json()["student_number"])
+
+    def test_keys_are_not_interchangeable(self):
+        """A bank key cannot post applications, and a portal key cannot report payments."""
+        self.assertEqual(self._post(self.body, self.bank_key).status_code, 403)
+        pay = self.client.post("/api/channel/payments/", {"prn": "x", "amount": "1", "reference": "r"},
+                               content_type="application/json", HTTP_AUTHORIZATION=f"Channel {self.portal_key}")
+        self.assertEqual(pay.status_code, 403)
+
+    def test_unknown_programme_is_refused(self):
+        """A bad programme code is a clear error, not a half-created record."""
+        self.assertEqual(self._post({**self.body, "programme": "NOPE"}).json()["code"], "bad_programme")

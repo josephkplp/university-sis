@@ -175,6 +175,63 @@ def _notify_student(registration, title, body=""):
 
 
 @transaction.atomic
+def propose_courses(students, by):
+    """Offer each student the next courses on their own module map (coordinator).
+
+    Each student gets what they have not passed, whose prerequisites are met and
+    that run this term, failed modules first, within the credit limit. They then
+    accept or decline as for any assigned course.
+
+    Returns:
+        dict: ``{"students": n, "assigned": n, "skipped": n}``.
+
+    """
+    from .progress import build_progress
+
+    counts = {"students": 0, "assigned": 0, "skipped": 0}
+    for student in students:
+        offerings = list(Offering.objects.filter(pk__in=[p["offering"] for p in build_progress(student)["proposal"]]).select_related("course"))
+        if not offerings:
+            continue
+        done = assign_courses(offerings, [student], by)
+        counts["students"] += 1
+        counts["assigned"] += done["assigned"]
+        counts["skipped"] += done["skipped"]
+    return counts
+
+
+@transaction.atomic
+def upload_modules(programme, modules):
+    """Create or update a programme's module map from a list of modules (coordinator).
+
+    Each module is ``{"code", "stage", "is_core", "offered_terms"}``. Courses must
+    exist already; unknown codes stop the whole upload so nothing is half applied.
+
+    Raises:
+        DomainError: ``unknown_courses`` naming the codes, or ``bad_module``.
+
+    """
+    from .models import Course, Curriculum
+
+    codes = [str(m.get("code", "")).strip() for m in modules]
+    found = {c.code: c for c in Course.objects.filter(code__in=codes)}
+    unknown = sorted({c for c in codes if c not in found})
+    if unknown:
+        raise DomainError(f"Unknown course codes: {', '.join(unknown)}. Add the courses first.", "unknown_courses")
+    for m in modules:
+        try:
+            stage = int(m.get("stage", 1))
+            terms = [int(t) for t in (m.get("offered_terms") or [])]
+        except (TypeError, ValueError) as exc:
+            raise DomainError(f"Stage and terms must be numbers ({m.get('code')}).", "bad_module") from exc
+        Curriculum.objects.update_or_create(
+            programme=programme, course=found[str(m["code"]).strip()],
+            defaults={"stage": max(stage, 1), "is_core": bool(m.get("is_core", True)), "offered_terms": terms},
+        )
+    return len(modules)
+
+
+@transaction.atomic
 def decide_request(registration, approve, by, note=""):
     """Accept or reject a student's registration request (coordinator).
 

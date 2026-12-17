@@ -8,6 +8,7 @@ from decimal import Decimal, InvalidOperation
 
 from .exceptions import DomainError
 from .models import Setting
+from .modules import MODULES, clean_modules
 
 
 def _number(minimum=None, maximum=None):
@@ -112,6 +113,11 @@ DEFINITIONS = {
     "marks.exam_max": (60, _number(1, 100), "Maximum exam mark"),
     "fees.clearance_percent": (100, _number(0, 100), "Percent of the invoice that must be paid to be cleared"),
     "registration.require_fee_clearance": (True, _boolean, "Block course registration until fees are cleared"),
+    "modules.enabled": (
+        list(MODULES),
+        clean_modules,
+        "The parts of the system this university uses (see Modules)",
+    ),
     "registration.mode": (
         "self",
         _choice("self", "request", "assigned"),

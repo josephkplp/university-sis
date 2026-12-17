@@ -26,6 +26,7 @@ from django.conf import settings
 from django.db import connection
 
 from core.exceptions import DomainError
+from core.modules import MODULES
 
 
 @dataclass
@@ -183,6 +184,24 @@ def _structure_apply(ctx, answers):
     taken = set(OrgUnit.objects.values_list("code", flat=True))
     for name in answers.get("top_units") or []:
         create_unit(name=name, code=_initials(name, taken), level=levels[0])
+
+
+def _modules_defaults(ctx):
+    from core.modules import MODULES, enabled_modules
+
+    on = set(enabled_modules())
+    return {key: key in on for key in MODULES}
+
+
+def _modules_apply(ctx, answers):
+    """Switch on the chosen modules, adding what each one needs so the choice is always consistent."""
+    from core.modules import MODULES
+    from core.settings_registry import set_setting
+
+    chosen = {key for key in MODULES if answers.get(key)}
+    for key in list(chosen):
+        chosen.update(MODULES[key][2])
+    set_setting("modules.enabled", [key for key in MODULES if key in chosen])
 
 
 # --- Step 4: calendar -----------------------------------------------------------
@@ -398,6 +417,14 @@ STEPS = [
              "required": False},
         ],
         "applies": _always, "defaults": _calendar_defaults, "notes": _calendar_notes, "apply": _calendar_apply,
+    },
+    {
+        "key": "modules", "optional": True, "title": "What do you want to start with?",
+        "intro": "Switch on only the parts you need. Anything you already run well elsewhere, such as an admission portal, can stay as it is and be added or connected later.",
+        "questions": [
+            {"key": key, "label": f"{name}: {text}", "type": "boolean"} for key, (name, text, _n, _p) in MODULES.items()
+        ],
+        "applies": _always, "defaults": _modules_defaults, "notes": _no_notes, "apply": _modules_apply,
     },
     {
         "key": "grading", "title": "Marks and grades",

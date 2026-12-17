@@ -11,3 +11,25 @@ export function can(profile: Profile | undefined, code: string): boolean {
 export function canAny(profile: Profile | undefined, ...codes: string[]): boolean {
   return codes.some((c) => can(profile, c));
 }
+
+/** The module each page belongs to; pages not listed are always available. */
+const PAGE_MODULE: Record<string, string> = {
+  "/courses": "courses", "/progress": "courses", "/coordination": "courses",
+  "/results": "results", "/marks": "results", "/grading": "results",
+  "/fees": "fees", "/payments": "fees",
+  "/learn": "learning", "/teaching": "learning",
+  "/documents": "documents", "/desk": "documents",
+  "/help": "helpdesk", "/tickets": "helpdesk",
+  "/admissions": "admissions",
+};
+
+/** True when the university has switched this module on (an old server that sends no list means everything is on). */
+export function hasModule(profile: Profile | undefined, key: string): boolean {
+  return !profile?.modules || profile.modules.includes(key);
+}
+
+/** True when the page's module is on, or the page belongs to no module. */
+export function pageOn(profile: Profile | undefined, to: string): boolean {
+  const key = PAGE_MODULE[to];
+  return !key || hasModule(profile, key);
+}

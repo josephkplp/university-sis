@@ -11,15 +11,18 @@ import { useMyClearanceQuery, useMyInvoicesQuery, useMyRegistrationsQuery, useMy
 import type { Profile } from "../../api/types";
 import { Empty } from "../../components/Page";
 import { ugx, when } from "../../lib/format";
+import { pageOn } from "../../lib/permissions";
 
 const ACTIONS = [
-  { to: "/courses", label: "Courses", icon: <SchoolIcon /> },
+  { to: "/progress", label: "My progress", icon: <SchoolIcon /> },
+  { to: "/courses", label: "Courses", icon: <AssignmentIcon /> },
   { to: "/results", label: "Results", icon: <GradeIcon /> },
   { to: "/fees", label: "Pay fees", icon: <PaymentsIcon /> },
-  { to: "/learn", label: "My learning", icon: <AssignmentIcon /> },
   { to: "/documents", label: "Documents", icon: <DescriptionIcon /> },
   { to: "/help", label: "Help desk", icon: <SupportAgentIcon /> },
 ];
+
+const visible = (p: Profile) => ACTIONS.filter((a) => pageOn(p, a.to));
 
 export default function StudentHome({ profile }: { profile: Profile }) {
   const { data: notices } = useNoticesQuery();
@@ -66,7 +69,7 @@ export default function StudentHome({ profile }: { profile: Profile }) {
       )}
 
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(3, 1fr)", sm: "repeat(6, 1fr)" }, gap: 1.5, mb: 3 }}>
-        {ACTIONS.map((a) => (
+        {visible(profile).map((a) => (
           <Card key={a.to}><CardActionArea component={RouterLink} to={a.to} sx={{ py: 1.5, textAlign: "center" }}>
             <Box sx={{ color: "secondary.main" }}>{a.icon}</Box>
             <Typography variant="caption" sx={{ fontWeight: 600 }}>{a.label}</Typography>

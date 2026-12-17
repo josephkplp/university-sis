@@ -17,6 +17,7 @@ from core.settings_registry import get_setting
 
 from . import services
 from .models import Course, Curriculum, Offering, Registration, TimetableSlot
+from .progress import build_progress
 from .serializers import (
     CourseSerializer,
     CurriculumSerializer,
@@ -265,6 +266,74 @@ class AssignCoursesView(APIView):
             for student in students:
                 require(request.user, "registration.coordinate", student.programme.unit)
         return Response(services.assign_courses(offerings, students, request.user, request.data.get("kind", "normal")))
+
+
+class MyProgressView(APIView):
+    """``GET /api/me/progress/`` - the student's own module map and next courses."""
+
+    permission_classes = [IsStudent]
+
+    def get(self, request):
+        """Return progress through the programme's modules."""
+        return Response(build_progress(current_student(request.user)))
+
+
+class CoordinationProgressView(APIView):
+    """``GET /api/coordination/progress/?programme=<id>`` - each student's position on the module map."""
+
+    def get(self, request):
+        """List students of a coordinated programme with their summary and what is proposed."""
+        from academics.models import Programme
+
+        programme = Programme.objects.filter(pk=request.query_params.get("programme")).select_related("unit").first()
+        if not programme:
+            raise DomainError("Choose a programme.", "bad_programme")
+        require(request.user, "registration.coordinate", programme.unit)
+        rows = []
+        for student in Student.objects.filter(programme=programme, status="active").select_related("user"):
+            p = build_progress(student)
+            rows.append({"id": student.id, "name": student.user.full_name, "student_number": student.student_number,
+                         **p["summary"], "proposed": [m["code"] for m in p["proposal"]]})
+        return Response({"programme": programme.name, "modules": Curriculum.objects.filter(programme=programme).count(), "students": rows})
+
+
+class UploadModulesView(APIView):
+    """``POST /api/coordination/curriculum/`` - submit all of a programme's modules at once."""
+
+    def post(self, request):
+        """Body: ``programme`` and ``modules`` (``code``, ``stage``, ``is_core``, ``offered_terms``)."""
+        from academics.models import Programme
+
+        programme = Programme.objects.filter(pk=request.data.get("programme")).select_related("unit").first()
+        if not programme:
+            raise DomainError("Choose a programme.", "bad_programme")
+        require(request.user, "registration.coordinate", programme.unit)
+        modules = request.data.get("modules") or []
+        if not modules:
+            raise DomainError("Add at least one module.", "no_modules")
+        return Response({"saved": services.upload_modules(programme, modules)})
+
+
+class ProposeCoursesView(APIView):
+    """``POST /api/coordination/propose/`` - offer every student their own next courses."""
+
+    def post(self, request):
+        """Body: ``programme`` (all active students) or ``students`` (ids)."""
+        from academics.models import Programme
+
+        if request.data.get("programme"):
+            programme = Programme.objects.filter(pk=request.data["programme"]).select_related("unit").first()
+            if not programme:
+                raise DomainError("Unknown programme.", "bad_programme")
+            require(request.user, "registration.coordinate", programme.unit)
+            students = list(Student.objects.filter(programme=programme, status=Student.Status.ACTIVE).select_related("programme"))
+        else:
+            students = list(Student.objects.filter(pk__in=request.data.get("students") or []).select_related("programme__unit"))
+            for student in students:
+                require(request.user, "registration.coordinate", student.programme.unit)
+        if not students:
+            raise DomainError("Choose a programme or some students.", "no_students")
+        return Response(services.propose_courses(students, request.user))
 
 
 class CoordinationOptionsView(APIView):

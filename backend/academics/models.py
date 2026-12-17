@@ -186,6 +186,8 @@ class Application(models.Model):
     )
     decided_at = models.DateTimeField(null=True, blank=True)
     student = models.OneToOneField(Student, null=True, blank=True, on_delete=models.SET_NULL)
+    source = models.CharField(max_length=20, default="here", help_text="here, or the name of the external admission portal")
+    external_reference = models.CharField(max_length=80, blank=True, null=True, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

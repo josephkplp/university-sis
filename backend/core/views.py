@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 from access.services import require_everywhere
 
 from .models import Notification
+from .modules import catalogue
 from .settings_registry import GRADING_KEYS, all_settings, set_setting
 
 
@@ -32,6 +33,22 @@ class SettingsView(APIView):
         for key, value in request.data.items():
             set_setting(key, value)
         return Response(all_settings())
+
+
+class ModulesView(APIView):
+    """``GET/PUT /api/modules/`` - which parts of the system this university uses."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """List every module with its needs and whether it is on."""
+        return Response(catalogue())
+
+    def put(self, request):
+        """Switch modules on or off: body ``{"enabled": [keys]}`` (``settings.manage``)."""
+        require_everywhere(request.user, "settings.manage")
+        set_setting("modules.enabled", request.data.get("enabled", []))
+        return Response(catalogue())
 
 
 class NotificationsView(APIView):

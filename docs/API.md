@@ -34,7 +34,7 @@ Errors return `{"detail": "...", "code": "..."}`.
 ## Courses and results
 
 `/courses/`, `/curriculum/`, `/offerings/` (`POST .../register/` with `kind`), `/timetable-slots/`,
-`/registrations/` (`POST .../drop/` with optional `reason`; `.../accept/`, `.../decline/` for a student's assigned course; `.../approve/`, `.../reject/`, `.../approve-drop/`, `.../reject-drop/` for a coordinator; `GET /registrations/pending/` the coordinator's queue), `POST /coordination/assign/` (`offerings`, and `programme` or `students`), `GET /coordination/options/`, `PUT /registrations/{id}/marks/`, `/results/` (`POST .../submit/`),
+`/modules/` (`GET` list, `PUT {enabled: [keys]}` to switch parts on or off), `/me/progress/`, `GET /coordination/progress/?programme=`, `POST /coordination/curriculum/` (submit all modules), `POST /coordination/propose/` (offer each student their next courses), `POST /channel/applications/` and `GET /channel/applications/<reference>/` (admission-portal key), `/registrations/` (`POST .../drop/` with optional `reason`; `.../accept/`, `.../decline/` for a student's assigned course; `.../approve/`, `.../reject/`, `.../approve-drop/`, `.../reject-drop/` for a coordinator; `GET /registrations/pending/` the coordinator's queue), `POST /coordination/assign/` (`offerings`, and `programme` or `students`), `GET /coordination/options/`, `PUT /registrations/{id}/marks/`, `/results/` (`POST .../submit/`),
 `/grade-bands/`, `GET /students/{id}/transcript/`.
 
 ## Fees

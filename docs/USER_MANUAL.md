@@ -579,6 +579,24 @@ In the first way the administrator can also switch off **Students may register t
 
 When a student accepts, every normal rule is checked again (seats left, prerequisites, credit limit, timetable clash, fees), so an offer that has become impossible is refused with the reason. A student cannot drop a course that already has marks.
 
+### 15.3b Rolling intake: the module map and "My progress" (student and coordinator)
+
+Trimester universities admit students all year, so "year 2, semester 1" means nothing: a student who joined in May and one who joined in September are in different places but sit in the same classes. The system therefore tracks **modules completed**, not calendar position.
+
+**The coordinator submits the programme's modules once.** Open **Course coordination**, choose the programme, and under **Module map of the programme** write one module per line: `code, stage, core or elective, terms`. Stage 1 is first. Terms are the trimesters the module runs in, joined with `+` (blank means every term). Example:
+
+```
+CSC1101, 1, core
+CSC1201, 2, core, 1+3
+CSC2150, 3, elective
+```
+
+Prerequisites come from the course itself. An unknown course code stops the whole upload so nothing is half saved.
+
+**The system then works out each student's next courses.** It takes the modules the student has not passed, whose prerequisites are passed and that run this term. Retakes come first, then the lowest stage, within the programme's credit limit. Electives are never proposed because the student chooses them. Press **Offer each student their next courses** and every student gets their own list to accept (section 15.3a), whenever they joined. The page also lists each student with modules passed, retakes and what is proposed.
+
+**The student sees it under My progress:** modules passed out of the total, credits, a bar, what is suggested this term, and every module grouped by stage with its state (*Passed*, *Failed: retake*, *This term*, *Offered to you*, *To do*) and the reason a module is not available now (for example *Needs CSC1101 first* or *Does not run this term*).
+
 ### 15.4 Graduation documents (student)
 
 **Documents** shows your **graduation clearance** list: each item, who is responsible and whether it is cleared. Fees are checked automatically.
@@ -608,6 +626,28 @@ Open **Help**, write your question and send it. Your ticket shows the date by wh
 ![Grading](images/manual/d-grading.png)
 ![Desk](images/manual/d-desk.png)
 ![Clearance](images/manual/d-clearance.png)
+
+### 15.6a Modules: adopt the system in parts (administrator)
+
+Open **Modules**. The system is made of parts: *Admissions*, *Fees and payments*, *Courses and registration*, *Marks, results and grading*, *Learning resources*, *Graduation and documents* and *Help desk*. Switch on only what you need. People, structure, roles, rules and approvals are always there. The setup wizard asks the same question first ("What do you want to start with?"), and you can answer later.
+
+- A part that is off disappears from every menu and its API answers *module_disabled*. Nothing is deleted, and switching it back on restores it.
+- Some parts need others (Results needs Courses; Documents needs Results). The page switches the needed ones on for you.
+- The public page that checks a document code stays available.
+
+**Already have an admission portal that works? Keep it.** Under **Payment channels** create a channel of type *Admission portal*; its key is shown once. Your portal then reports each applicant:
+
+```
+POST /api/channel/applications/      Authorization: Channel <key>
+{ "external_reference": "PORTAL-77", "first_name": "Ann", "last_name": "Auma",
+  "email": "ann@example.org", "programme": "BSC-CS", "status": "admitted" }
+```
+
+The same reference updates the same record, so repeating is safe. `status` is *submitted*, *admitted* or *rejected*. An admitted applicant gets a student number and login here, and `GET /api/channel/applications/PORTAL-77/` returns the status and student number, so the applicant can be traced from the portal to the student record. A portal key cannot report payments, and a bank key cannot post applicants.
+
+### 15.6b University leadership (administrator)
+
+Besides the Registrar and the deans, the system comes with ready-made roles for **Chancellor**, **Vice Chancellor**, **Deputy Vice Chancellor (Academic Affairs)**, **Deputy Vice Chancellor (Finance and Administration)** and **University Secretary**. They are ordinary roles: rename them, change their permissions, or add your own (for example a Director of ICT) under **Roles**, assign them under **People**, and use them as steps in **Approval chains** (for example a Vice Chancellor step). The NIU example has an account for each (`vc@niu.test`, `chancellor@niu.test`, `dvc.academic@niu.test`, `dvc.finance@niu.test`, `secretary@niu.test`) and a coordinator (`coordinator.computing@niu.test`).
 
 ### 15.7 Administrator and finance
 

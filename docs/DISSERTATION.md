@@ -110,14 +110,14 @@ If the supervisor and NIU agree, NIU staff and consenting graduates could be int
 
 | # | Specific objective | Measurable outcome | Status |
 | --- | --- | --- | --- |
-| O1 | Review the literature and derive requirements | Requirements F1 to F26, N1 to N9 | Done |
+| O1 | Review the literature and derive requirements | Requirements F1 to F30, N1 to N9 | Done |
 | O2 | Design a data and security model in which a university defines hierarchy, roles, rules and approval chains | Architecture document, data model | Done |
 | O3 | Implement admissions, registration, results, fees, approvals, automation and Google Workspace sign-in | Working system; each requirement tested | Done (Google sign-in tested with mocked tokens only) |
 | O4 | Implement and verify isolation between universities | Cross-tenant tests pass | Done |
 | O5 | Evaluate correctness, security properties and usability; host a demonstration | Tests, SUS, public demo | Tests done; usability study not yet carried out; hosting configured, not deployed (section 6.6) |
 | O6 | Registrar-owned grading, degree classes, retake policy; semester or trimester calendar with CGPA | Scenarios S9, S10 | Done |
 | O7 | Student-generated PRN payments with a safe partner interface | Tests for amount, expiry, replay, revoked key | Done (sandbox only) |
-| O8 | Transparent graduation documents: clearance, tracking, delivery options, help desk, verification | Scenarios S11 to S18 | Done |
+| O8 | Transparent graduation documents: clearance, tracking, delivery options, help desk, verification | Scenarios S11 to S21 | Done |
 | O9 | Students access resources, assignments and marks | Tests of access by registration | Done |
 
 ## 1.4 Research questions
@@ -231,7 +231,7 @@ A feature was done when its rule was in a service function with a docstring, at 
 | Evidence | Method | Status |
 | --- | --- | --- |
 | Correctness and isolation | Automated tests and a scripted live end-to-end run | Done |
-| Configurability | Scenarios S1 to S18 | Covered by tests and the run (6.3) |
+| Configurability | Scenarios S1 to S21 | Covered by tests and the run (6.3) |
 | Usability | Task-based test and SUS on phones | Not yet carried out (6.6) |
 | Performance | Response times; cold start on the free tier | Response times measured locally (6.6); free-tier cold start not measured |
 
@@ -271,6 +271,10 @@ Invented data in the system; no real student records. A real **WhatsApp group-ch
 | F20 | Graduation clearance with named items; certificate refused until cleared |
 | F21 | Document requests with delivery options, timeline and courier tracking |
 | F22 | Issued documents have a code and QR; public verification; help desk with deadlines |
+| F27 | Rolling intake: the coordinator submits a programme's modules once (stage, core or elective, the terms each runs in); each student's progress is worked out from approved results and their next courses are proposed from what they have not passed, whatever their intake date |
+| F28 | The university switches parts (modules) on or off: Admissions, Fees, Courses, Results, Learning, Documents, Help desk; a switched-off part disappears from the menus and its API refuses; needs between parts are enforced; the setup wizard asks first |
+| F29 | A university's own admission portal reports applicants to this system with a key, safely repeatable, and can read back the status and student number |
+| F30 | Leadership roles exist ready-made: Chancellor, Vice Chancellor, two Deputy Vice Chancellors and the University Secretary, usable in approval chains |
 | F24 | Each role has its own home page (student, lecturer, coordinator, registry, finance, admissions, administrator) showing its own figures and shortcuts |
 | F25 | The university decides whether students register and drop themselves, and each switch hides the button and is enforced by the server |
 | F26 | A Programme Coordinator, a lecturer within a unit, assigns the term's courses to a programme's students who accept to join, or accepts or rejects student requests to register or drop; the way is a university rule (`self`, `request`, `assigned`) |
@@ -437,7 +441,7 @@ Mobile first (bottom navigation on phones, side menu on larger screens), navigat
 | Part | Size (approx.) |
 | --- | --- |
 | Back-end application code (14 apps, excluding migrations and tests) | 9,300 lines |
-| Back-end tests | 1,989 lines, 147 tests |
+| Back-end tests | 2,182 lines, 164 tests |
 | Front-end code (TypeScript) | 5,500 lines |
 | Containers and deployment | 2 Dockerfiles, 3 compose files, 1 Caddyfile, backup and restore scripts |
 | Documentation | proposal, research, architecture, API, deployment, manual, demonstration script, working paper, this report |
@@ -463,6 +467,10 @@ Mobile first (bottom navigation on phones, side menu on larger screens), navigat
 **Help desk.** The due time is set from `support.response_hours`; "overdue" is computed.
 
 **Deployment modes and routing.** `config/middleware.py` chooses the tenant by header (shared demo address only), then by domain, then, on-premise only, falls back to the installation's single university or to the install screen. Unknown addresses get a JSON 404 rather than another university's data; a paused university answers 403. `DEPLOYMENT_MODE` is the only difference between the modes.
+
+**Module map for rolling intake.** A semester university can say "year 2, semester 1" because everyone starts together. A trimester university admits all year, so students who joined months apart sit in the same classes and nobody can keep track by calendar position. The design replaces position with completion. `Curriculum` gained `stage` (an order, not a date) and `offered_terms` (the trimesters a module runs in); prerequisites already existed on `Course`. `courses/progress.py` builds a student's progress from approved results: each module is passed, failed, in progress, offered, or remaining, with the reason when it is not available (a prerequisite is missing, it does not run this term, it is not on offer yet, or the credit limit would be exceeded). The next term's proposal is the core modules still owed whose prerequisites are passed and that run now, retakes first and then the lowest stage, up to the programme's credit limit. The coordinator submits all modules in one upload and presses one button to offer every student their own next courses, and each student accepts. Two students who joined in different terms therefore receive different offers from the same map, and graduation is judged on the map being complete. A semester university is the special case where everyone shares a start.
+
+**Modules.** Universities rarely replace everything at once and some already run a part well, such as an admission portal. `core/modules.py` is a registry like the settings and approval registries: each module declares its name, what it needs and the API paths it owns. A setting `modules.enabled` holds the parts a university uses (everything is on by default, and the wizard asks first). One middleware answers `module_disabled` for a switched-off part, so the rule cannot be forgotten in an individual view; the profile lists the enabled parts so the screens hide the menus, home shortcuts and pages. Nothing is deleted when a part is switched off. The admission portal integration reuses the payment-channel key mechanism with a new kind: the key may only call the applications endpoint, a bank key may not, and the portal's own reference makes a repeated call update the same application. An admitted applicant is created through the same service as an applicant admitted here, so the student number, login and automation rules are identical.
 
 **Setup wizard.** `onboarding/steps.py` is a registry like the settings and approval registries. Each step declares questions (optionally shown only when an earlier answer matches), whether it applies, defaults read from the current configuration, and an `apply` function that calls the ordinary services. Answers are stored as `"step.question"`, so later steps read earlier ones: choosing "faculties only" in the structure step makes the Dean, not a Head of Department, the first approver in the approvals step; choosing Google sign-in asks for the Workspace domain; a university that already has a structure skips that step with the reason shown. The NIU example is created by calling the same steps with NIU's answers (`universities/examples.py`), so the demonstration exercises the real path.
 
@@ -529,7 +537,7 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 
 | Check | Result (16 December 2026) |
 | --- | --- |
-| Back-end tests | 147 run, 147 passed (about 2 minutes, in parallel) |
+| Back-end tests | 164 run, 164 passed (about 2 minutes, in parallel) |
 | Lint (ruff, docstring rules) | No findings |
 | Django system check and `makemigrations --check` | Clean |
 | Front-end type check | No errors |
@@ -553,6 +561,10 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 | F20 to F23 | `DocumentTests`, `ResultsStatementTests`, `SupportTests` |
 | F24 | Checked on screen for student, lecturer and registrar (`frontend/src/pages/home`) |
 | F25, F26 | `RegistrationRuleTests`, `CoordinationTests` |
+| F27 | `ModuleMapTests` (and checked on screen: My progress, Course coordination) |
+| F28 | `ModuleTests`; Modules page checked on screen |
+| F29 | `ExternalAdmissionPortalTests` |
+| F30 | `AdministrationRoleTests` |
 | N1 | `TenantIsolationTests` |
 
 | Scenario | Outcome |
@@ -569,6 +581,9 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 | S12 Certificate blocked by one clearance item | Passed: message named "Department, Library" until cleared |
 | S13 Courier delivery | Passed: tracking reference shown to the student |
 | S14 Overdue ticket | Passed |
+| S19 Rolling intake: students who joined at different times get different next courses; retakes first; credit limit kept; one upload of all modules | Passed in tests (`ModuleMapTests`) |
+| S20 A module is switched off and back on | Passed: API answers `module_disabled`, other parts unaffected, restored when on; needs enforced; only the administrator changes it |
+| S21 An existing admission portal reports applicants | Passed: 201 then 200 on repeat, an admitted applicant gets a traceable student number, keys not interchangeable, bad programme refused |
 | S16 Assigned courses: coordinator assigns, student accepts, a full course is refused on acceptance, declined offers end | Passed in tests |
 | S17 Request mode: coordinator accepts or rejects with a reason; drop needs the coordinator | Passed in tests |
 | S18 Only a coordinator in scope can decide or assign | Passed: lecturer, student and other units refused |

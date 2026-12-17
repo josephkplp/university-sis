@@ -37,7 +37,8 @@ import { useInboxQuery, useNoticesQuery } from "../api/api";
 import type { Profile } from "../api/types";
 import { useAppDispatch } from "../app/hooks";
 import { signedOut } from "../app/authSlice";
-import { can, canAny } from "../lib/permissions";
+import { can, canAny, hasModule, pageOn } from "../lib/permissions";
+import ExtensionIcon from "@mui/icons-material/Extension";
 
 interface NavItem { to: string; label: string; icon: ReactNode; group: string }
 
@@ -49,6 +50,7 @@ export function navFor(profile: Profile): NavItem[] {
       { to: "/courses", label: "Courses", icon: <SchoolIcon />, group: "Student" },
       { to: "/results", label: "Results", icon: <GradeIcon />, group: "Student" },
       { to: "/fees", label: "Fees", icon: <PaymentsIcon />, group: "Student" },
+      { to: "/progress", label: "My progress", icon: <SchoolIcon />, group: "Student" },
       { to: "/learn", label: "My learning", icon: <MenuBookIcon />, group: "Student" },
       { to: "/documents", label: "Documents", icon: <DescriptionIcon />, group: "Student" },
       { to: "/help", label: "Help desk", icon: <SupportAgentIcon />, group: "Student" },
@@ -78,7 +80,8 @@ export function navFor(profile: Profile): NavItem[] {
       { to: "/automation", label: "Automation", icon: <AutoModeIcon />, group: "Set-up" },
     );
   }
-  return items;
+  const modulesPage = can(profile, "settings.manage") ? [{ to: "/modules", label: "Modules", icon: <ExtensionIcon />, group: "Set-up" }] : [];
+  return [...items, ...modulesPage].filter((i) => pageOn(profile, i.to) || (i.to === "/channels" && (hasModule(profile, "fees") || hasModule(profile, "admissions"))));
 }
 
 const DRAWER = 264;

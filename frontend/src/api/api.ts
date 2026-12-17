@@ -10,7 +10,7 @@ import type {
   SiteInfo, AssignmentRow, Channel, ClearanceInfo, DegreeClass, DocRequest, Flow,
   GradeBand, IssuedDoc, Invoice, LogRow, MyStudent, Notice, Offering, OrgLevel, OrgUnit, Paged, Payment,
   PermissionInfo, Profile, Programme, Reference, RegistrationRow, Resource, ResultRow, Role, Rule, Semester,
-  CoordinationOptions, SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock, ApplicationRow, UniversityAdmin, Enquiry, StaffRow,
+  CoordinationOptions, CoordinationProgress, ModuleInfo, Progress, SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock, ApplicationRow, UniversityAdmin, Enquiry, StaffRow,
 } from "./types";
 
 export const API_URL: string = config.apiUrl;
@@ -245,6 +245,18 @@ export const api = createApi({
     answerAssignment: b.mutation<RegistrationRow, { id: number; accept: boolean }>({
       query: ({ id, accept }) => post(`/registrations/${id}/${accept ? "accept" : "decline"}/`), invalidatesTags: ["Courses", "Fees"],
     }),
+    modules: b.query<ModuleInfo[], void>({ query: () => "/modules/", providesTags: ["Settings"] }),
+    saveModules: b.mutation<ModuleInfo[], string[]>({
+      query: (enabled) => ({ url: "/modules/", method: "PUT", body: { enabled } }), invalidatesTags: ["Settings", "Me"],
+    }),
+    myProgress: b.query<Progress, void>({ query: () => "/me/progress/", providesTags: ["Courses"] }),
+    coordinationProgress: b.query<CoordinationProgress, number>({ query: (p) => `/coordination/progress/?programme=${p}`, providesTags: ["Courses"] }),
+    uploadModules: b.mutation<{ saved: number }, { programme: number; modules: { code: string; stage: number; is_core: boolean; offered_terms: number[] }[] }>({
+      query: (body) => post("/coordination/curriculum/", body), invalidatesTags: ["Courses"],
+    }),
+    proposeCourses: b.mutation<{ students: number; assigned: number; skipped: number }, { programme: number }>({
+      query: (body) => post("/coordination/propose/", body), invalidatesTags: ["Courses"],
+    }),
     coordinationQueue: b.query<RegistrationRow[], void>({ query: () => "/registrations/pending/", providesTags: ["Courses"] }),
     coordinationOptions: b.query<CoordinationOptions, void>({ query: () => "/coordination/options/", providesTags: ["Courses"] }),
     assignCourses: b.mutation<{ assigned: number; skipped: number }, { offerings: number[]; programme: number; kind?: string }>({
@@ -405,7 +417,7 @@ export const {
   useChannelsQuery, useAddChannelMutation, useRevokeChannelMutation,
   useMyWorkQuery, useSubmitWorkMutation, useResourcesQuery, useAddResourceMutation, useDeleteResourceMutation,
   useAssignmentsOfQuery, useAddAssignment2Mutation, useSubmissionsOfQuery, useMarkSubmissionMutation,
-  useAnswerAssignmentMutation, useCoordinationQueueQuery, useCoordinationOptionsQuery, useAssignCoursesMutation, useDecideRegistrationMutation,
+  useModulesQuery, useSaveModulesMutation, useMyProgressQuery, useCoordinationProgressQuery, useUploadModulesMutation, useProposeCoursesMutation, useAnswerAssignmentMutation, useCoordinationQueueQuery, useCoordinationOptionsQuery, useAssignCoursesMutation, useDecideRegistrationMutation,
   useMyClearanceQuery, useMyDocRequestsQuery, useRequestDocMutation, useCreateResultsStatementMutation, useMyDocumentsQuery, useDocDeskQuery,
   useAdvanceDocMutation, useClearanceOfQuery, useSetClearanceMutation,
   useMyTicketsQuery, useOpenTicketMutation, useStudentReplyMutation, useTicketQueueQuery, useStaffReplyMutation,

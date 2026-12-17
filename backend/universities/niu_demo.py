@@ -255,6 +255,15 @@ CURRICULA = {
 
 STAFF = [
     # (email, first, last, role, faculty or None, position, title)
+    ("chancellor@niu.test", "Sam", "Wanyama", "chancellor", None, "member", "Chancellor"),
+    ("vc@niu.test", "Dr. Annet", "Kiggundu", "vice_chancellor", None, "head", "Vice Chancellor"),
+    ("dvc.academic@niu.test", "Prof. Simon", "Mukwaya", "dvc_academic", None, "member",
+     "Deputy Vice Chancellor, Academic Affairs"),
+    ("dvc.finance@niu.test", "Dr. Janet", "Nakacwa", "dvc_finance_admin", None, "member",
+     "Deputy Vice Chancellor, Finance and Administration"),
+    ("secretary@niu.test", "Moses", "Bukenya", "university_secretary", None, "member", "University Secretary"),
+    ("coordinator.computing@niu.test", "Lydia", "Ssemwogerere", "coordinator", COMPUTING, "member",
+     "Programme Coordinator, Computing"),
     ("registrar@niu.test", "Grace", "Namubiru", "registrar", None, "member", "Academic Registrar"),
     ("finance@niu.test", "Felix", "Okello", "finance", None, "member", "Bursar"),
     ("dean.computing@niu.test", "Daniel", "Mugisha", "dean", COMPUTING, "head", "Dean, Computing and Technology"),
@@ -311,6 +320,8 @@ ACCOUNTS = [
     {"role": "Student (BSc Computer Science, year 2)", "email": "student@niu.test"},
     {"role": "Student who has not cleared fees", "email": "brian.ssemakula@niu.test"},
     {"role": "Lecturer (Computing)", "email": "lecturer@niu.test"},
+    {"role": "Programme Coordinator (Computing): module map, assigns courses", "email": "coordinator.computing@niu.test"},
+    {"role": "Vice Chancellor", "email": "vc@niu.test"},
     {"role": "Dean (Computing): approves results", "email": "dean.computing@niu.test"},
     {"role": "Dean (Business)", "email": "dean.business@niu.test"},
     {"role": "Academic Registrar: admissions, results, documents", "email": "registrar@niu.test"},
@@ -390,7 +401,7 @@ def _catalogue(d):
             for code in codes:
                 Curriculum.objects.create(
                     programme=d.programmes[programme], course=d.courses[code], year_of_study=year,
-                    semester_number=term, is_core=not code.startswith("GEN"),
+                    semester_number=term, is_core=not code.startswith("GEN"), stage=(year - 1) * 3 + term,
                 )
 
 
@@ -646,3 +657,8 @@ def fill():
     _services(d, upcoming)
 
     AutomationRule.objects.filter(pk__in=active).update(is_enabled=True)
+
+    # NIU runs trimesters with rolling intake: the coordinator assigns courses and students accept.
+    from core.settings_registry import set_setting
+
+    set_setting("registration.mode", "assigned")

@@ -374,6 +374,11 @@ flowchart LR
 | US24 | Programme Coordinator | to assign each student's courses for the term | Students accept to join; each acceptance rechecks seats, prerequisites, credits, clashes and fees |
 | US25 | Programme Coordinator | to accept or reject requests to register or drop | The student is told, with a reason when rejected |
 | US26 | Administrator | to choose how students get courses and whether they may register or drop themselves | Self, request or assigned; buttons hidden and the server refuses |
+| US28 | Programme Coordinator | to submit all modules of a programme once | Each student's next courses are then worked out from what they have passed, whatever term they joined |
+| US29 | Student on a trimester programme | to see what I have done and what remains | Modules passed, retakes, what is available now and why the others are not |
+| US30 | Administrator | to switch parts of the system on or off | A part that is off is hidden and refused; it comes back intact when switched on; the wizard asks first |
+| US31 | University with its own admission portal | to keep it and still track applicants here | Applicants reported with a key become traceable students; repeating a call is safe |
+| US32 | Vice Chancellor or Chancellor | a role of my own that can be an approval step | Ready-made leadership roles that the university can edit |
 | US27 | Any user | a home page made for my own work | Different figures and shortcuts for student, lecturer, coordinator, registry, finance, admissions and administrator |
 
 ## 4.3 Architecture
@@ -534,6 +539,9 @@ Each functional requirement is linked to its tests in [`RESEARCH.md`](RESEARCH.m
 | S14 | A ticket goes unanswered past the deadline | Flagged overdue in the office queue |
 | S15 | A continuing student needs proof of results for an employer | Statement issued at once; the public check shows it is genuine and marked results to date |
 | S16 | The coordinator assigns the term's courses | Students accept to join; a course that became full is refused on acceptance |
+| S18 | Students who joined in different trimesters | Each is offered their own next courses from one module map |
+| S19 | A university switches off Fees and keeps its own system | Fee screens vanish and the API refuses; everything else runs |
+| S20 | A university's admission portal reports an applicant | One reference, one record; admitted means a student number here |
 | S17 | A student asks to drop and the coordinator rejects | The course stays and the student sees the reason |
 
 ## 5.4 Usability evaluation

@@ -206,6 +206,12 @@ npm run dev                               # http://localhost:5173
 * **Students pay with a PRN** they generate themselves (part or full amount); partners report payments; receipts and balances update at once.
 * **Learning:** course resources, assignments, hand-in, marking and marks in one place.
 * **Graduation without waiting in the dark:** clearance checklist that names what is outstanding, document requests with tracking and courier delivery, verifiable QR documents, and a help desk with reply deadlines.
+* **Statement of results:** continuing students get an instantly issued, publicly verifiable statement of their approved results for employers.
+* **Each role has its own home page:** students, lecturers, coordinators, registry, finance, admissions and administrators.
+* **Programme Coordinator:** assigns the term's courses (students accept to join), or accepts and rejects registration and drop requests. The university chooses `self`, `request` or `assigned`.
+* **Rolling intake (trimesters):** the coordinator submits a programme's modules once; progress and each student's next courses are worked out from what they have passed, whatever their intake date.
+* **Modules:** adopt the system in parts (Admissions, Fees, Courses, Results, Learning, Documents, Help desk). An existing admission portal keeps working and reports applicants here with a key.
+* **Leadership roles:** Chancellor, Vice Chancellor, Deputy Vice Chancellors and University Secretary, ready-made and editable.
 
 ## Quality: tests and checks
 

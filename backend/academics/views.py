@@ -7,7 +7,7 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import MethodNotAllowed
 from rest_framework.generics import get_object_or_404
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -312,3 +312,50 @@ class MyProgrammeChangeView(APIView):
             request.user.student, programme, request.user, request.data.get("reason", "")
         )
         return Response({"approval_request": req.pk}, status=202)
+
+
+class ExternalApplicationView(APIView):
+    """``POST /api/channel/applications/`` - the university's own admission portal reports an applicant.
+
+    Authenticated with an admission-portal key (``Authorization: Channel <key>``),
+    created under Payment channels. Repeating a call with the same
+    ``external_reference`` updates rather than duplicates, and
+    ``GET /api/channel/applications/<reference>/`` returns the application's status here.
+    """
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def _channel(self, request):
+        """Authenticate an admission-portal key."""
+        from fees.services import authenticate_channel
+
+        scheme, _, key = request.headers.get("Authorization", "").partition(" ")
+        if scheme.lower() != "channel" or not key:
+            raise DomainError("Send 'Authorization: Channel <key>'.", "forbidden")
+        channel = authenticate_channel(key.strip())
+        if channel.kind != "admissions":
+            raise DomainError("This key is not an admission-portal key.", "forbidden")
+        return channel
+
+    def post(self, request):
+        """Record or update the applicant; returns 201 when new, 200 when repeated."""
+        channel = self._channel(request)
+        application, created = services.receive_external_application(request.data, channel.name)
+        return Response(_external_summary(application), status=201 if created else 200)
+
+    def get(self, request, reference=None):
+        """Return where the application stands in this system."""
+        self._channel(request)
+        application = get_object_or_404(Application, external_reference=reference)
+        return Response(_external_summary(application))
+
+
+def _external_summary(application):
+    """Return the facts the portal needs back: status and, once admitted, the student number."""
+    return {
+        "external_reference": application.external_reference,
+        "status": application.status,
+        "student_number": application.student.student_number if application.student_id else None,
+        "source": application.source,
+    }

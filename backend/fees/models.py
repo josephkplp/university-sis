@@ -71,6 +71,7 @@ class PaymentChannel(models.Model):
 
         BANK = "bank", "Bank"
         MOBILE_MONEY = "mobile_money", "Mobile money"
+        ADMISSIONS = "admissions", "Admission portal"
 
     name = models.CharField(max_length=100, unique=True)
     kind = models.CharField(max_length=14, choices=Kind.choices)

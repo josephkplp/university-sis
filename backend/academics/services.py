@@ -7,7 +7,7 @@ from accounts.models import User
 from core.exceptions import DomainError
 from core.settings_registry import get_setting
 
-from .models import Application, NumberSequence, OrgUnit, Semester, Student
+from .models import Application, NumberSequence, OrgUnit, Programme, Semester, Student
 
 
 def next_number(key):
@@ -226,3 +226,50 @@ def enrol_staff(*, email, first_name="", last_name="", unit=None, title="", role
     if role is not None:
         RoleAssignment.objects.create(user=user, role=role, unit=unit, position=position, title=title or role.name)
     return staff
+
+
+@transaction.atomic
+def receive_external_application(data, source):
+    """Record an application from the university's own admission portal, so it can be tracked here.
+
+    The portal's reference makes the call safe to repeat: the same reference
+    updates the same application. ``status`` is ``submitted``, ``admitted`` or
+    ``rejected``. An admitted applicant gets a student record and login here,
+    exactly as if admitted in this system (the account is Google-only unless a
+    ``password`` is sent).
+
+    Returns:
+        tuple: ``(application, created)``.
+
+    Raises:
+        DomainError: unknown programme, missing fields or a bad status.
+
+    """
+    reference = str(data.get("external_reference", "")).strip()
+    if not reference:
+        raise DomainError("external_reference is required.", "missing_reference")
+    status = data.get("status", "submitted")
+    if status not in Application.Status.values:
+        raise DomainError("status must be submitted, admitted or rejected.", "bad_status")
+    programme = Programme.objects.filter(code=data.get("programme")).first()
+    if programme is None:
+        raise DomainError(f"Unknown programme code '{data.get('programme')}'.", "bad_programme")
+    semester = Semester.objects.filter(pk=data["entry_semester"]).first() if data.get("entry_semester") else (
+        Semester.objects.filter(is_current=True).first() or Semester.objects.order_by("-start_date").first()
+    )
+    if semester is None:
+        raise DomainError("No term exists yet for the applicant's entry.", "no_semester")
+    for field in ("first_name", "last_name", "email"):
+        if not str(data.get(field, "")).strip():
+            raise DomainError(f"{field} is required.", "missing_field")
+    application, created = Application.objects.get_or_create(
+        external_reference=reference,
+        defaults={"first_name": data["first_name"], "last_name": data["last_name"], "email": data["email"],
+                  "phone": data.get("phone", ""), "programme": programme, "entry_semester": semester, "source": source},
+    )
+    if status == Application.Status.ADMITTED and application.status == Application.Status.SUBMITTED:
+        admit_application(application, None, data.get("password") or None, "Admitted by the admission portal")
+    elif status == Application.Status.REJECTED and application.status == Application.Status.SUBMITTED:
+        reject_application(application, None, data.get("note", "Rejected by the admission portal"))
+    application.refresh_from_db()
+    return application, created

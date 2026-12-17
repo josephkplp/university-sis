@@ -84,3 +84,29 @@ class TenantHeaderMiddleware(TenantMainMiddleware):
                 status=403,
             )
         return None
+
+
+class ModuleGateMiddleware:
+    """Answer ``module_disabled`` for API paths that belong to a module the university has switched off.
+
+    Placed after the tenant is chosen. The platform's own addresses and the
+    public verification page are never gated.
+    """
+
+    def __init__(self, get_response):
+        """Keep the next handler."""
+        self.get_response = get_response
+
+    def __call__(self, request):
+        """Block a disabled module's API, otherwise pass the request on."""
+        path = request.path
+        if path.startswith("/api/") and getattr(connection, "schema_name", "") != get_public_schema_name():
+            from core.modules import enabled_modules, module_for_path
+
+            module = module_for_path(path[len("/api/"):])
+            if module and module not in enabled_modules():
+                return JsonResponse(
+                    {"detail": "This part of the system is not switched on for your university.", "code": "module_disabled"},
+                    status=404,
+                )
+        return self.get_response(request)

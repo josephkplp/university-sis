@@ -12,6 +12,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from access.permissions import PermAccess
 from access.services import current_assignments, scope_for
 from core.exceptions import DomainError
+from core.modules import enabled_modules
 from onboarding.services import is_complete
 
 from .authentication import issue_tokens
@@ -41,6 +42,7 @@ def _profile(user):
         "is_student": hasattr(user, "student"),
         "must_change_password": user.must_change_password,
         "setup_complete": is_complete(),
+        "modules": enabled_modules(),
         "university": getattr(connection.tenant, "name", ""),
         "assignments": [
             {

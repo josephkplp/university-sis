@@ -28,6 +28,8 @@ import InstallPage from "./pages/InstallPage";
 import LearnPage from "./pages/LearnPage";
 import SetupPage, { setupPostponed } from "./pages/SetupPage";
 import CoordinatorPage from "./pages/CoordinatorPage";
+import ModulesPage from "./pages/ModulesPage";
+import ProgressPage from "./pages/ProgressPage";
 import TeachingPage from "./pages/TeachingPage";
 import VerifyPage from "./pages/VerifyPage";
 import AutomationPage from "./pages/AutomationPage";
@@ -120,6 +122,7 @@ function UniversityApp({ site }: { site?: SiteInfo }) {
             <Route path="results" element={<ResultsPage />} />
             <Route path="fees" element={<FeesPage />} />
             <Route path="learn" element={<LearnPage />} />
+            <Route path="progress" element={<ProgressPage />} />
             <Route path="documents" element={<DocumentsPage />} />
             <Route path="help" element={<HelpPage />} />
             <Route path="profile" element={<ProfilePage />} />
@@ -129,6 +132,7 @@ function UniversityApp({ site }: { site?: SiteInfo }) {
         {can(profile, "students.view") && <Route path="students" element={<StudentsPage profile={profile} />} />}
         {can(profile, "staff.view") && <Route path="staff-records" element={<StaffPage profile={profile} site={site} />} />}
         {canAny(profile, "marks.enter", "marks.override") && <Route path="marks" element={<MarksPage />} />}
+        {can(profile, "settings.manage") && <Route path="modules" element={<ModulesPage />} />}
         {can(profile, "registration.coordinate") && <Route path="coordination" element={<CoordinatorPage />} />}
         {canAny(profile, "marks.enter", "marks.override") && <Route path="teaching" element={<TeachingPage />} />}
         {canAny(profile, "documents.manage", "clearance.manage") && <Route path="desk" element={<DeskPage profile={profile} />} />}

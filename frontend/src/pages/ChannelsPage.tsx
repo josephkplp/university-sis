@@ -33,12 +33,12 @@ export default function ChannelsPage() {
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
           <TextField label="Partner name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <TextField select label="Type" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} sx={{ maxWidth: 200 }}>
-            <MenuItem value="bank">Bank</MenuItem><MenuItem value="mobile_money">Mobile money</MenuItem>
+            <MenuItem value="bank">Bank</MenuItem><MenuItem value="mobile_money">Mobile money</MenuItem><MenuItem value="admissions">Admission portal</MenuItem>
           </TextField>
           <Button variant="contained" onClick={create} sx={{ whiteSpace: "nowrap" }}>Create channel</Button>
         </Stack>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-          The partner calls <code>GET {API_URL}/channel/prn/&lt;PRN&gt;/</code> to validate a PRN, then <code>POST {API_URL}/channel/payments/</code> with the PRN, exact amount and its own transaction reference, sending <code>Authorization: Channel &lt;key&gt;</code>. Repeated notices are safe.
+          The partner calls <code>GET {API_URL}/channel/prn/&lt;PRN&gt;/</code> to validate a PRN, then <code>POST {API_URL}/channel/payments/</code> with the PRN, exact amount and its own transaction reference, sending <code>Authorization: Channel &lt;key&gt;</code>. Repeated notices are safe. An <b>admission portal</b> key lets the university's own portal report applicants: <code>POST {API_URL}/channel/applications/</code> with an <code>external_reference</code>, name, email, programme code and status, and <code>GET {API_URL}/channel/applications/&lt;reference&gt;/</code> to read the status and student number back.
         </Typography>
       </CardContent></Card>
       <Async loading={isLoading} error={error}>

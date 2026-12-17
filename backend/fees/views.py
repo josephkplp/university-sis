@@ -232,13 +232,18 @@ class _ChannelView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
+    kinds = ("bank", "mobile_money")
+
     def channel(self, request):
-        """Authenticate the calling channel from its header."""
+        """Authenticate the calling channel from its header; only the kinds this view serves are allowed."""
         header = request.headers.get("Authorization", "")
         scheme, _, key = header.partition(" ")
         if scheme.lower() != "channel" or not key:
             raise DomainError("Send 'Authorization: Channel <key>'.", "forbidden")
-        return services.authenticate_channel(key.strip())
+        channel = services.authenticate_channel(key.strip())
+        if channel.kind not in self.kinds:
+            raise DomainError("This key is not allowed to use this endpoint.", "forbidden")
+        return channel
 
 
 class ChannelPrnView(_ChannelView):

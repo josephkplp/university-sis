@@ -69,7 +69,7 @@ def finish():
     """Mark the setup as complete; steps that do not apply count as done."""
     state = SetupState.get()
     ctx = current_context()
-    missing = [s["title"] for s in STEPS if s["key"] not in state.done and s["applies"](ctx)[0]]
+    missing = [s["title"] for s in STEPS if s["key"] not in state.done and not s.get("optional") and s["applies"](ctx)[0]]
     if missing:
         raise DomainError("Still to do: " + ", ".join(missing) + ".", "setup_incomplete")
     state.completed_at = timezone.now()
