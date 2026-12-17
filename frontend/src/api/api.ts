@@ -10,7 +10,7 @@ import type {
   SiteInfo, AssignmentRow, Channel, ClearanceInfo, DegreeClass, DocRequest, Flow,
   GradeBand, IssuedDoc, Invoice, LogRow, MyStudent, Notice, Offering, OrgLevel, OrgUnit, Paged, Payment,
   PermissionInfo, Profile, Programme, Reference, RegistrationRow, Resource, ResultRow, Role, Rule, Semester,
-  CoordinationOptions, CoordinationProgress, ModuleInfo, Progress, SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock, ApplicationRow, UniversityAdmin, Enquiry, StaffRow,
+  CoordinationOptions, CoordinationProgress, ModuleInfo, Progress, SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock, ApplicationRow, OfferInfo, UniversityAdmin, Enquiry, StaffRow,
 } from "./types";
 
 export const API_URL: string = config.apiUrl;
@@ -60,7 +60,7 @@ export const api = createApi({
   baseQuery,
   tagTypes: ["Me", "Structure", "Roles", "Settings", "Flows", "Rules", "Approvals", "Students",
     "Courses", "Fees", "Results", "Notices", "Grading", "Learning", "Documents", "Tickets", "Channels",
-    "Setup", "Platform", "People", "Admissions"],
+    "Setup", "Platform", "People", "Admissions", "Offer"],
   endpoints: (b) => ({
     // What this address is (university, Platform Console or install screen). The
     // argument is the university key, so changing the key asks again.
@@ -183,6 +183,12 @@ export const api = createApi({
     addApplication: b.mutation<ApplicationRow, Body>({
       query: (body) => post("/applications/", body), invalidatesTags: ["Admissions"],
     }),
+    offerLetter: b.query<{ text: string }, number>({ query: (id) => `/applications/${id}/offer-letter/` }),
+    setCondition: b.mutation<ApplicationRow, { id: number; condition: string; met: boolean }>({
+      query: ({ id, ...body }) => post(`/applications/${id}/condition/`, body), invalidatesTags: ["Admissions", "Offer"],
+    }),
+    myOffer: b.query<OfferInfo, void>({ query: () => "/me/offer/", providesTags: ["Offer"] }),
+    acceptOffer: b.mutation<unknown, void>({ query: () => post("/me/offer/", {}), invalidatesTags: ["Offer", "Admissions"] }),
     decideApplication: b.mutation<{ student_number?: string }, { id: number; verb: "admit" | "reject"; note?: string; password?: string | null }>({
       query: ({ id, verb, ...body }) => post(`/applications/${id}/${verb}/`, body),
       invalidatesTags: ["Admissions", "Students", "People"],
@@ -364,6 +370,7 @@ export const api = createApi({
     createResultsStatement: b.mutation<IssuedDoc, void>({
       query: () => post("/me/results-statement/", {}), invalidatesTags: ["Documents"],
     }),
+    documentPreview: b.query<{ text: string; signatory: string; footer: string }, string>({ query: (kind) => `/documents/preview/?kind=${kind}` }),
     myDocuments: b.query<IssuedDoc[], void>({ query: () => "/me/documents/", providesTags: ["Documents"] }),
     docDesk: b.query<DocRequest[], string | void>({
       query: (status) => `/document-requests/${status ? `?status=${status}` : ""}`,
@@ -406,8 +413,8 @@ export const {
   useRolesQuery, usePermissionCatalogueQuery, useUpdateRoleMutation, useAddRoleMutation,
   useAssignmentsQuery, useAddAssignmentMutation, useRemoveAssignmentMutation, useDelegateMutation,
   useUsersQuery, useAddUserMutation, useUpdateUserMutation, useStaffQuery, useEnrolStaffMutation,
-  useApplicationsQuery, useAddApplicationMutation, useDecideApplicationMutation,
-  useSettingsQuery, useSaveSettingsMutation, useFlowsQuery, useSaveFlowMutation,
+  useApplicationsQuery, useOfferLetterQuery, useSetConditionMutation, useMyOfferQuery, useAcceptOfferMutation, useAddApplicationMutation, useDecideApplicationMutation,
+  useDocumentPreviewQuery, useSettingsQuery, useSaveSettingsMutation, useFlowsQuery, useSaveFlowMutation,
   useInboxQuery, useMyRequestsQuery, useDecideMutation, useRulesQuery, useToggleRuleMutation,
   useAutomationLogsQuery, useNoticesQuery,
   useStudentsQuery, useRequestDeenrolMutation, useMyStudentQuery, useSaveMyPhoneMutation,

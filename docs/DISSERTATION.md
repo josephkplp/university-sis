@@ -110,7 +110,7 @@ If the supervisor and NIU agree, NIU staff and consenting graduates could be int
 
 | # | Specific objective | Measurable outcome | Status |
 | --- | --- | --- | --- |
-| O1 | Review the literature and derive requirements | Requirements F1 to F30, N1 to N9 | Done |
+| O1 | Review the literature and derive requirements | Requirements F1 to F33, N1 to N9 | Done |
 | O2 | Design a data and security model in which a university defines hierarchy, roles, rules and approval chains | Architecture document, data model | Done |
 | O3 | Implement admissions, registration, results, fees, approvals, automation and Google Workspace sign-in | Working system; each requirement tested | Done (Google sign-in tested with mocked tokens only) |
 | O4 | Implement and verify isolation between universities | Cross-tenant tests pass | Done |
@@ -222,7 +222,7 @@ A feature was done when its rule was in a service function with a docstring, at 
 | --- | --- |
 | Back end | Python 3.12, Django 5.2, Django REST Framework, django-tenants, PostgreSQL |
 | Front end | React 18, TypeScript, MUI 6, Redux Toolkit Query, Zod, Vite, Vitest, qrcode.react |
-| Quality | ruff (lint, docstring rules), Django checks, migration check, Django test runner, TypeScript compiler |
+| Quality | ruff (lint, docstring rules), Django checks, migration check, pytest (pytest-django, pytest-xdist, pytest-cov), TypeScript compiler |
 | Delivery | Git and GitHub, GitHub Actions (written; not running for lack of credits), Render, Neon, GitHub Pages (configured; not deployed) |
 | Documentation | Markdown, Mermaid diagrams, pandoc for Word copies |
 
@@ -231,7 +231,7 @@ A feature was done when its rule was in a service function with a docstring, at 
 | Evidence | Method | Status |
 | --- | --- | --- |
 | Correctness and isolation | Automated tests and a scripted live end-to-end run | Done |
-| Configurability | Scenarios S1 to S21 | Covered by tests and the run (6.3) |
+| Configurability | Scenarios S1 to S23 | Covered by tests and the run (6.3) |
 | Usability | Task-based test and SUS on phones | Not yet carried out (6.6) |
 | Performance | Response times; cold start on the free tier | Response times measured locally (6.6); free-tier cold start not measured |
 
@@ -274,6 +274,9 @@ Invented data in the system; no real student records. A real **WhatsApp group-ch
 | F27 | Rolling intake: the coordinator submits a programme's modules once (stage, core or elective, the terms each runs in); each student's progress is worked out from approved results and their next courses are proposed from what they have not passed, whatever their intake date |
 | F28 | The university switches parts (modules) on or off: Admissions, Fees, Courses, Results, Learning, Documents, Help desk; a switched-off part disappears from the menus and its API refuses; needs between parts are enforced; the setup wizard asks first |
 | F29 | A university's own admission portal reports applicants to this system with a key, safely repeatable, and can read back the status and student number |
+| F31 | Each university defines its own admission: a provisional offer with a letter written from its own text, a checklist of conditions, online acceptance, and full admission once all are met (modelled on a real provisional admission letter and acceptance form) |
+| F32 | Each university defines its own payment plans (deposit percent, number of parts, days apart); the student chooses one before paying and sees the schedule |
+| F33 | The registrar designs the wording of the certificate, transcript, letter and statement of results (with the student's facts filled in), the signatory and the footer; a university can switch on automatic issue, so an eligible, cleared request is issued at once; the wording is frozen into each document when issued |
 | F30 | Leadership roles exist ready-made: Chancellor, Vice Chancellor, two Deputy Vice Chancellors and the University Secretary, usable in approval chains |
 | F24 | Each role has its own home page (student, lecturer, coordinator, registry, finance, admissions, administrator) showing its own figures and shortcuts |
 | F25 | The university decides whether students register and drop themselves, and each switch hides the button and is enforced by the server |
@@ -441,7 +444,7 @@ Mobile first (bottom navigation on phones, side menu on larger screens), navigat
 | Part | Size (approx.) |
 | --- | --- |
 | Back-end application code (14 apps, excluding migrations and tests) | 9,300 lines |
-| Back-end tests | 2,182 lines, 164 tests |
+| Back-end tests | about 2,400 lines, 187 tests |
 | Front-end code (TypeScript) | 5,500 lines |
 | Containers and deployment | 2 Dockerfiles, 3 compose files, 1 Caddyfile, backup and restore scripts |
 | Documentation | proposal, research, architecture, API, deployment, manual, demonstration script, working paper, this report |
@@ -526,9 +529,10 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 
 | Level | What | Tool |
 | --- | --- | --- |
-| Service and API tests | Registration, fees, marks, approvals, automation, scope, grading, PRNs, learning, documents, support | Django test runner |
-| Isolation tests | Two real tenant schemas side by side | django-tenants test tools |
-| Deployment and wizard tests | Routing by address and mode, install code, Platform Console, every wizard step and its conditions, the NIU example | Django test runner |
+| Service and API tests | Registration, fees, marks, approvals, automation, scope, grading, PRNs, learning, documents, support | pytest |
+| Isolation tests | Two real tenant schemas side by side | pytest fixtures that create the schemas |
+| Security tests | Forged tokens, other tenants, other students, wrong roles, hostile input, headers, dependencies | `scripts/security_scan.py`, pip-audit, npm audit, bandit |
+| Deployment and wizard tests | Routing by address and mode, install code, Platform Console, every wizard step and its conditions, the NIU example | pytest |
 | Front-end tests | Validation schemas and helpers | Vitest |
 | Static checks | Lint, type check, migration check | ruff, tsc, Django |
 | End-to-end run | Whole student life cycle against a live server | Script |
@@ -537,13 +541,13 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 
 | Check | Result (16 December 2026) |
 | --- | --- |
-| Back-end tests | 164 run, 164 passed (about 2 minutes, in parallel) |
+| Back-end tests | 187 run, 187 passed with pytest (about 2 minutes, in parallel); 89% of back-end code covered |
 | Lint (ruff, docstring rules) | No findings |
 | Django system check and `makemigrations --check` | Clean |
 | Front-end type check | No errors |
 | Front-end tests | 10 passed |
 | Front-end production build | Succeeded |
-| Number of test classes | 28 |
+| Security scan | 47 of 47 attack checks passed; dependency audits clean (see `docs/SECURITY_TEST.md`) |
 
 ## 6.3 Requirements and scenario results
 
@@ -565,6 +569,9 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 | F28 | `ModuleTests`; Modules page checked on screen |
 | F29 | `ExternalAdmissionPortalTests` |
 | F30 | `AdministrationRoleTests` |
+| F31 | `ConfigurableAdmissionTests` |
+| F32 | `PaymentPlanTests` |
+| F33 | `DocumentTemplateTests` |
 | N1 | `TenantIsolationTests` |
 
 | Scenario | Outcome |
@@ -583,11 +590,17 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 | S14 Overdue ticket | Passed |
 | S19 Rolling intake: students who joined at different times get different next courses; retakes first; credit limit kept; one upload of all modules | Passed in tests (`ModuleMapTests`) |
 | S20 A module is switched off and back on | Passed: API answers `module_disabled`, other parts unaffected, restored when on; needs enforced; only the administrator changes it |
+| S23 The registrar designs a certificate and issuing becomes automatic | Passed: fields filled from the student's record, unknown fields refused, later edits do not alter issued documents, only the registrar can edit, automatic issue needs no approval and the default keeps the approval chain |
+| S22 A university defines a 50/50 plan and a student pays by plan | Passed: parts add up to the invoice, payments cover parts in order, plan locked after first payment, other students cannot change it, a plan the university does not offer is refused |
 | S21 An existing admission portal reports applicants | Passed: 201 then 200 on repeat, an admitted applicant gets a traceable student number, keys not interchangeable, bad programme refused |
 | S16 Assigned courses: coordinator assigns, student accepts, a full course is refused on acceptance, declined offers end | Passed in tests |
 | S17 Request mode: coordinator accepts or rejects with a reason; drop needs the coordinator | Passed in tests |
 | S18 Only a coordinator in scope can decide or assign | Passed: lecturer, student and other units refused |
 | S15 Continuing student gets a verifiable statement of results | Passed in tests: issued at once, public check shows results to date, same-day repeat reuses it, none without approved results |
+
+## 6.4b Security testing
+
+The author ran 47 scripted attack checks against a production-mode copy of the system, plus dependency and code scanners. All checks passed; two front-end libraries with open advisories were upgraded and production transport settings were added. The scope, every check, the accepted items and what was not done (notably, no professional penetration test) are in `docs/SECURITY_TEST.md`.
 
 ## 6.4a Deployment end-to-end runs
 
@@ -663,7 +676,7 @@ The project produced a working, tested and documented multi-tenant SIS in which 
 
 ## 8.3 Future work
 
-Invitation emails for onboarded administrators; a one-step move of a university between hosted and on-premise (today a manual schema export and restore); published, versioned container images; live payment partners; digitally signed QR codes and open credential formats; cohort status board and announcements; escalation of overdue tickets; email and SMS notices; file uploads; Google directory synchronisation; audit exports and reports; an offline-first mobile app.
+A professional penetration test; referral discounts and deferral requests in admissions; invitation emails for onboarded administrators; a one-step move of a university between hosted and on-premise (today a manual schema export and restore); published, versioned container images; live payment partners; digitally signed QR codes and open credential formats; cohort status board and announcements; escalation of overdue tickets; email and SMS notices; file uploads; Google directory synchronisation; audit exports and reports; an offline-first mobile app.
 
 ---
 

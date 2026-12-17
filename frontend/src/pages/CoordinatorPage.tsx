@@ -75,9 +75,10 @@ export default function CoordinatorPage() {
               <TextField select label="Programme" value={programme} onChange={(e) => setProgramme(Number(e.target.value))} helperText="Every active student of the programme is offered the courses you tick.">
                 {options.data.programmes.map((p) => <MenuItem key={p.id} value={p.id}>{p.name} ({p.students} active students)</MenuItem>)}
               </TextField>
-              <Box>
-                {options.data.offerings.length === 0 && <Alert severity="info">No courses are on offer for the current term yet.</Alert>}
-                {options.data.offerings.map((o) => (
+              <Box sx={{ maxHeight: 360, overflowY: "auto" }}>
+                {programme === "" && <Typography color="text.secondary">Choose a programme to see the courses on offer this term.</Typography>}
+                {programme !== "" && options.data.offerings.length === 0 && <Alert severity="info">No courses are on offer for the current term yet.</Alert>}
+                {programme !== "" && options.data.offerings.map((o) => (
                   <FormControlLabel key={o.id} sx={{ display: "flex" }} label={`${o.course_code} · ${o.course_title} (${o.credits} credits)`}
                     control={<Checkbox checked={chosen.includes(o.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, o.id] : chosen.filter((x) => x !== o.id))} />} />
                 ))}

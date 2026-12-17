@@ -29,6 +29,8 @@ import LearnPage from "./pages/LearnPage";
 import SetupPage, { setupPostponed } from "./pages/SetupPage";
 import CoordinatorPage from "./pages/CoordinatorPage";
 import ModulesPage from "./pages/ModulesPage";
+import TemplatesPage from "./pages/TemplatesPage";
+import OfferPage from "./pages/OfferPage";
 import ProgressPage from "./pages/ProgressPage";
 import TeachingPage from "./pages/TeachingPage";
 import VerifyPage from "./pages/VerifyPage";
@@ -123,6 +125,7 @@ function UniversityApp({ site }: { site?: SiteInfo }) {
             <Route path="fees" element={<FeesPage />} />
             <Route path="learn" element={<LearnPage />} />
             <Route path="progress" element={<ProgressPage />} />
+            <Route path="offer" element={<OfferPage />} />
             <Route path="documents" element={<DocumentsPage />} />
             <Route path="help" element={<HelpPage />} />
             <Route path="profile" element={<ProfilePage />} />
@@ -138,6 +141,7 @@ function UniversityApp({ site }: { site?: SiteInfo }) {
         {canAny(profile, "documents.manage", "clearance.manage") && <Route path="desk" element={<DeskPage profile={profile} />} />}
         {can(profile, "tickets.handle") && <Route path="tickets" element={<TicketsPage />} />}
         {can(profile, "grading.manage") && <Route path="grading" element={<GradingPage />} />}
+        {can(profile, "grading.manage") && <Route path="templates" element={<TemplatesPage />} />}
         {can(profile, "channels.manage") && <Route path="channels" element={<ChannelsPage />} />}
         {canAny(profile, "fees.view", "payments.record") && <Route path="payments" element={<PaymentsPage profile={profile} />} />}
         {can(profile, "structure.manage") && <Route path="structure" element={<StructurePage />} />}

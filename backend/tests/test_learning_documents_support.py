@@ -10,6 +10,7 @@ from approvals.services import decide
 from core.settings_registry import set_setting
 from courses.models import Registration
 from credentials.models import ClearanceItem, DocumentRequest, IssuedDocument
+from credentials.services import issue_document
 from fees.models import FeeCategory, FeeStructure
 from fees.services import issue_invoice
 from results.models import Result
@@ -301,3 +302,74 @@ class ResultsStatementTests(World):
     def test_staff_cannot_use_the_student_route(self):
         """Only students have this route."""
         assert self.api("post", "/api/me/results-statement/", self.registrar, {}).status_code == 403
+
+
+class DocumentTemplateTests(World):
+    """The registrar designs the wording of each document; once set, issuing is automatic and the wording is frozen."""
+
+    def prepare(self):
+        """Create a student with one approved passed result."""
+        super().prepare()
+        self.student = self.make_student()
+        offering = self.make_offering("CS101", 4)
+        reg = Registration.objects.create(student=self.student, offering=offering)
+        Result.objects.create(registration=reg, coursework=40, exam=50, total=90, letter="A", points=5, passed=True, status="approved")
+
+    def _ask(self, kind="transcript"):
+        """Request a digital document as the student."""
+        return self.api("post", "/api/me/document-requests/", self.student.user, {"kind": kind, "delivery": "download"})
+
+    def _set(self, user, **values):
+        """Save settings through the API as ``user``."""
+        return self.api("patch", "/api/settings/", user, values)
+
+    def test_registrar_designs_the_wording_and_it_appears_on_the_document(self):
+        """Text, signatory and footer are filled with the student's facts when the document is issued."""
+        resp = self._set(self.registrar, **{
+            "documents.transcript_text": "Transcript of {name} ({student_number}), CGPA {cgpa}, from {university}.",
+            "documents.signatory_name": "Grace Namubiru", "documents.signatory_title": "Academic Registrar",
+            "documents.footer": "Verify at the address on the QR code.",
+        })
+        assert resp.status_code == 200, resp.content
+        doc = issue_document(self.student, "transcript")
+        rendered = doc.snapshot["rendered"]
+        assert rendered["text"].startswith(f"Transcript of {doc.snapshot['name']} ({self.student.student_number}), CGPA ")
+        assert rendered["text"].endswith("from University One.")
+        assert rendered["signatory"] == "Grace Namubiru, Academic Registrar"
+        assert rendered["footer"] == "Verify at the address on the QR code."
+
+    def test_changing_a_template_later_does_not_alter_issued_documents(self):
+        """The wording is frozen at issue, like the rest of the snapshot."""
+        self._set(self.registrar, **{"documents.letter_text": "First wording for {name}."})
+        doc = issue_document(self.student, "letter")
+        self._set(self.registrar, **{"documents.letter_text": "Second wording for {name}."})
+        doc.refresh_from_db()
+        assert doc.snapshot["rendered"]["text"].startswith("First wording")
+
+    def test_unknown_field_in_a_template_is_refused(self):
+        """A typo cannot produce a broken certificate later."""
+        resp = self._set(self.registrar, **{"documents.certificate_text": "Awarded to {nme}."})
+        assert resp.status_code == 400
+
+    def test_only_the_registrar_designs_templates(self):
+        """A lecturer cannot change document wording."""
+        assert self._set(self.lecturer_user, **{"documents.footer": "x"}).status_code == 403
+
+    def test_preview_shows_sample_wording_to_the_registrar_only(self):
+        """The registrar sees a sample before using a template; a student cannot."""
+        assert self.api("get", "/api/documents/preview/?kind=certificate", self.registrar).status_code == 200
+        assert "Sample Student" in self.api("get", "/api/documents/preview/?kind=certificate", self.registrar).json()["text"]
+        assert self.api("get", "/api/documents/preview/?kind=certificate", self.student.user).status_code == 403
+
+    def test_automatic_issue_needs_no_approval(self):
+        """With the switch on, an eligible request is issued at once and is ready to download."""
+        self._set(self.registrar, **{"documents.auto_issue": True})
+        resp = self._ask("transcript")
+        assert resp.status_code == 201, resp.content
+        body = resp.json()
+        assert body["status"] == "ready"
+        assert body["document"]["snapshot"]["rendered"]["text"]
+
+    def test_without_the_switch_the_request_goes_to_approval(self):
+        """The default keeps the approval chain."""
+        assert self._ask("transcript").json()["status"] == "submitted"

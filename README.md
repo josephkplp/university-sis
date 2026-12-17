@@ -212,11 +212,15 @@ npm run dev                               # http://localhost:5173
 * **Rolling intake (trimesters):** the coordinator submits a programme's modules once; progress and each student's next courses are worked out from what they have passed, whatever their intake date.
 * **Modules:** adopt the system in parts (Admissions, Fees, Courses, Results, Learning, Documents, Help desk). An existing admission portal keeps working and reports applicants here with a key.
 * **Leadership roles:** Chancellor, Vice Chancellor, Deputy Vice Chancellors and University Secretary, ready-made and editable.
+* **Admission set by each university (modelled on a real provisional offer):** offer letter from the university's own text, a checklist of conditions, online acceptance, full admission when all are met.
+* **Payment plans each university defines:** deposit percent, parts and days apart; students choose and see their schedule.
+* **Document templates:** the registrar designs the certificate, transcript and letter wording once; with automatic issue on, eligible and cleared students get documents at once.
+* **Security tested:** 47 scripted attack checks, dependency audits and a deploy check ([`docs/SECURITY_TEST.md`](docs/SECURITY_TEST.md)); the test suite is plain **pytest** with coverage.
 
 ## Quality: tests and checks
 
 ```bash
-cd backend  && ./scripts/check.sh         # lint, system check, migrations, all tests
+cd backend  && ./scripts/check.sh         # lint, system check, migrations, all tests (pytest, with coverage)
 cd frontend && npm run typecheck && npm test && npm run build
 ```
 

@@ -51,7 +51,12 @@ Settings `academics.term_system` (semester or trimester), `grading.retake_policy
 | Method | Path | Purpose |
 | --- | --- | --- |
 | POST | `/me/invoices/{id}/prn/` | Student generates a PRN for an amount (default: balance). Cancels the earlier pending PRN. |
-| GET | `/me/payment-info/` | Instructions and channels to show the student. |
+| GET | `/me/payment-info/` | Instructions, and the payment plans the university offers (`plans`). |
+| POST | `/me/invoices/{id}/plan/` | Student chooses `full` or one of the university's plans (`plan`). Errors: `bad_plan`, `plan_locked` (a payment was already made). Invoices carry `plan` and a `schedule`. |
+| GET | `/documents/preview/?kind=` | The registrar's template for `certificate`, `transcript`, `letter` or `results` filled with sample facts. Templates and `documents.auto_issue` are university rules saved through `/settings/` (registrar). |
+| GET | `/applications/{id}/offer-letter/` | Offer letter text written from the university's own template. |
+| POST | `/applications/{id}/condition/` | Tick or untick one admission condition (`condition`, `met`). |
+| GET, POST | `/me/offer/` | Student's own offer letter and conditions; POST accepts the offer. |
 | POST | `/me/prn/{prn}/sandbox-pay/` | **Demo only**; works only when `PAYMENTS_SANDBOX=1`. |
 | GET | `/channel/prn/{prn}/` | Partner validates a PRN. Header `Authorization: Channel <key>`. |
 | POST | `/channel/payments/` | Partner reports a payment (`prn`, `amount`, `reference`). Idempotent on `reference`. Errors: `bad_prn`, `unknown_prn`, `prn_paid`, `prn_replaced`, `prn_expired`, `wrong_amount`. |

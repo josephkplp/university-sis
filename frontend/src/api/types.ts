@@ -124,6 +124,7 @@ export interface IssuedDoc {
   snapshot: {
     name: string; student_number: string; programme: string; cgpa: string; classification: string;
     credits_earned: number; issued_on: string; transcript?: Transcript; interim?: boolean;
+    rendered?: { text: string; signatory: string; footer: string };
   };
 }
 export interface DocRequest {
@@ -166,7 +167,9 @@ export interface ApplicationRow {
   id: number; first_name: string; last_name: string; email: string; phone: string;
   programme: number; entry_semester: number; fee_category: number | null;
   status: "submitted" | "admitted" | "rejected"; decision_note: string; decided_at: string | null; student: number | null;
+  admission_stage: string; accepted_at: string | null; conditions: { text: string; met: boolean }[];
 }
+export interface OfferInfo { letter: string; status: { stage: string; accepted_at: string | null; conditions: { text: string; met: boolean }[] } | null }
 export interface SettingInfo { value: unknown; default: unknown; description: string }
 export interface FlowStep { id?: number; order: number; role: number; label: string }
 export interface Flow { id: number; action: string; name: string; is_active: boolean; steps: FlowStep[] }

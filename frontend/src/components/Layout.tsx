@@ -68,6 +68,7 @@ export function navFor(profile: Profile): NavItem[] {
   if (can(profile, "tickets.handle")) items.push({ to: "/tickets", label: "Student tickets", icon: <SupportAgentIcon />, group: "Work" });
   if (canAny(profile, "fees.view", "payments.record")) items.push({ to: "/payments", label: "Fees & payments", icon: <PaymentsIcon />, group: "Work" });
   if (can(profile, "grading.manage")) items.push({ to: "/grading", label: "Grading", icon: <GradeIcon />, group: "Set-up" });
+  if (can(profile, "grading.manage")) items.push({ to: "/templates", label: "Document templates", icon: <DescriptionIcon />, group: "Set-up" });
   if (can(profile, "channels.manage")) items.push({ to: "/channels", label: "Payment channels", icon: <AccountBalanceIcon />, group: "Set-up" });
   if (can(profile, "structure.manage")) items.push({ to: "/structure", label: "Structure", icon: <AccountTreeIcon />, group: "Set-up" });
   if (can(profile, "users.manage")) items.push({ to: "/people", label: "People", icon: <PersonAddIcon />, group: "Set-up" });

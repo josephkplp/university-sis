@@ -177,12 +177,51 @@ def request_document(student, kind, delivery, address="", note=""):
     request = DocumentRequest.objects.create(
         student=student, kind=kind, delivery=delivery, address=address or "", note=note or ""
     )
+    if get_setting("documents.auto_issue"):
+        request.document = issue_document(student, kind)
+        request.status = DocumentRequest.Status.READY if delivery == "download" else DocumentRequest.Status.APPROVED
+        request.save()
+        _log(request, request.status, "Issued automatically under the university's rules (eligible and cleared).")
+        return request
     approval = start(
         "documents.issue", student.user, f"{request.get_kind_display()} for {student.student_number}",
         subject_unit=student.programme.unit, payload={"document_request": request.pk},
     )
     _log(request, DocumentRequest.Status.SUBMITTED, f"Sent for approval (reference {approval.pk}).")
     return request
+
+
+def render_document(kind, snap, code=""):
+    """Fill the registrar's template for ``kind`` with the facts in ``snap``; return the frozen wording.
+
+    The result holds the ``text``, the ``signatory`` line and the ``footer``. It is saved in the
+    document's snapshot at issue, so changing a template later never alters a document already handed out.
+    """
+    from django.db import connection
+
+    texts = {"certificate": "documents.certificate_text", "transcript": "documents.transcript_text",
+             "letter": "documents.letter_text", "results": "documents.results_text"}
+    values = {
+        "name": snap["name"], "student_number": snap["student_number"], "programme": snap["programme"],
+        "cgpa": snap["cgpa"], "classification": f", {snap['classification']}" if snap.get("classification") else "",
+        "credits": snap["credits_earned"], "issued_on": snap["issued_on"],
+        "university": getattr(connection.tenant, "name", ""), "code": pretty_code(code) if code else "",
+    }
+    signatory = ", ".join(x for x in (get_setting("documents.signatory_name"), get_setting("documents.signatory_title")) if x)
+    values["signatory"] = signatory
+    text = get_setting(texts[kind])
+    for key, value in values.items():
+        text = text.replace("{" + key + "}", str(value))
+    return {"text": text, "signatory": signatory, "footer": get_setting("documents.footer")}
+
+
+def preview_document(kind):
+    """Render ``kind`` with sample facts, so the registrar can see a template before using it."""
+    sample = {
+        "name": "Sample Student", "student_number": "2026/BSC-CS/0001", "programme": "Bachelor of Science in Computer Science",
+        "cgpa": "4.12", "classification": "First Class", "credits_earned": 120, "issued_on": timezone.localdate().isoformat(),
+    }
+    return render_document(kind, sample, "ABCD1234EFGH")
 
 
 def issue_document(student, kind, issued_by=None):
@@ -196,9 +235,9 @@ def issue_document(student, kind, issued_by=None):
     }
     if kind == IssuedDocument.Kind.TRANSCRIPT:
         base["transcript"] = transcript
-    return IssuedDocument.objects.create(
-        code=new_code(), kind=kind, student=student, snapshot=base, issued_by=issued_by
-    )
+    code = new_code()
+    base["rendered"] = render_document(kind, base, code)
+    return IssuedDocument.objects.create(code=code, kind=kind, student=student, snapshot=base, issued_by=issued_by)
 
 
 def issue_results_statement(student):

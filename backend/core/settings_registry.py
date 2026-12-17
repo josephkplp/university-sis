@@ -53,6 +53,26 @@ def _text(value):
     return value
 
 
+DOCUMENT_FIELDS = ("name", "student_number", "programme", "cgpa", "classification", "credits", "issued_on", "university", "signatory", "code")
+DEFAULT_TEXTS = {
+    "certificate": "This is to certify that\n\n{name}\n\n({student_number})\n\nhas satisfied the requirements of {university} and is awarded the {programme}, with a CGPA of {cgpa}{classification}.\n\nGiven on {issued_on}.",
+    "transcript": "Official academic transcript of {name} ({student_number}), {programme}, {university}. Cumulative GPA {cgpa} over {credits} credits{classification}. Issued on {issued_on}.",
+    "letter": "This letter confirms that {name} ({student_number}) has completed the requirements for the {programme} at {university}. The certificate will follow. Issued on {issued_on}.",
+    "results": "Statement of approved results of {name} ({student_number}), {programme}, {university}, up to {issued_on}. Cumulative GPA {cgpa} over {credits} credits.",
+}
+
+
+def _document_text(value):
+    """Validate a document template: text that uses only the known ``{fields}``."""
+    import re
+
+    text = _text(value)
+    unknown = sorted(set(re.findall(r"\{(\w*)\}", text)) - set(DOCUMENT_FIELDS))
+    if unknown or re.search(r"\{[^}\w]|\{\w*$", text):
+        raise DomainError("Unknown field " + ", ".join("{" + u + "}" for u in unknown or ["?"]) + ". Use: " + " ".join("{" + f + "}" for f in DOCUMENT_FIELDS) + ".", "bad_setting")
+    return text
+
+
 OFFER_LETTER = (
     "{date}\n\n{name}\n\nRE: Admission to {programme} at {university}\n\nDear {first_name},\n\n"
     "We are pleased to offer you admission to {programme}, a programme of {duration} starting on {start_date}. "
@@ -144,7 +164,9 @@ def _delivery_options(value):
 #: Settings the registrar may change (they hold ``grading.manage``); all others need ``settings.manage``.
 GRADING_KEYS = frozenset(
     {"marks.coursework_max", "marks.exam_max", "grading.retake_policy", "graduation.required_credits",
-     "graduation.min_cgpa"}
+     "graduation.min_cgpa", "documents.certificate_text", "documents.transcript_text", "documents.letter_text",
+     "documents.results_text", "documents.signatory_name", "documents.signatory_title", "documents.footer",
+     "documents.auto_issue"}
 )
 
 # key -> (default, validator, human description)
@@ -203,6 +225,14 @@ DEFINITIONS = {
         _boolean,
         "Let continuing students generate a verifiable statement of their results themselves, with no approval",
     ),
+    "documents.certificate_text": (DEFAULT_TEXTS["certificate"], _document_text, "Wording of the degree certificate. Fields: " + " ".join("{" + f + "}" for f in DOCUMENT_FIELDS)),
+    "documents.transcript_text": (DEFAULT_TEXTS["transcript"], _document_text, "Wording above the transcript table (the table itself is automatic)"),
+    "documents.letter_text": (DEFAULT_TEXTS["letter"], _document_text, "Wording of the letter of completion"),
+    "documents.results_text": (DEFAULT_TEXTS["results"], _document_text, "Wording of the statement of results"),
+    "documents.signatory_name": ("", _text, "Name printed under the signature on documents"),
+    "documents.signatory_title": ("Academic Registrar", _text, "Title printed under the signature on documents"),
+    "documents.footer": ("", _text, "Line printed at the foot of every document (for example the verification instructions)"),
+    "documents.auto_issue": (False, _boolean, "Issue a requested document at once when the student is eligible and cleared, with no approval step"),
     "support.response_hours": (48, _number(1, 720), "Hours within which the office should first reply to a help-desk ticket"),
     "students.number_format": (
         "{year}/{programme}/{seq:04d}", _number_format,

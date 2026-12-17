@@ -55,11 +55,19 @@ function PrintView({ doc, name, onClose }: { doc: IssuedDoc; name: string; onClo
           <Box>
             <Typography variant="overline" color="text.secondary">{name}</Typography>
             <Typography variant="h4">{doc.kind_label}</Typography>
+            {doc.snapshot.rendered ? (
+              <>
+                <Typography sx={{ mt: 2, whiteSpace: "pre-wrap" }}>{doc.snapshot.rendered.text}</Typography>
+                {doc.snapshot.rendered.signatory && <Typography sx={{ mt: 4, borderTop: 1, display: "inline-block", pt: 0.5 }}>{doc.snapshot.rendered.signatory}</Typography>}
+                {doc.snapshot.rendered.footer && <Typography variant="caption" display="block" color="text.secondary" sx={{ mt: 2 }}>{doc.snapshot.rendered.footer}</Typography>}
+              </>
+            ) : (<>
             <Typography sx={{ mt: 1 }}>This is to certify that</Typography>
             <Typography variant="h5" sx={{ my: 0.5 }}>{doc.snapshot.name}</Typography>
             <Typography>{doc.snapshot.student_number} · {doc.snapshot.programme}</Typography>
             <Typography sx={{ mt: 1 }}>CGPA <b>{doc.snapshot.cgpa}</b> · {doc.snapshot.credits_earned} credits{doc.snapshot.classification ? ` · ${doc.snapshot.classification}` : ""}</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>Issued {doc.snapshot.issued_on}</Typography>
+            </>)}
             {doc.revoked && <Alert severity="error" sx={{ mt: 1 }}>Withdrawn: {doc.revoked_reason}</Alert>}
           </Box>
           <Box sx={{ textAlign: "center" }}>

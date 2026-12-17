@@ -649,6 +649,31 @@ The same reference updates the same record, so repeating is safe. `status` is *s
 
 Besides the Registrar and the deans, the system comes with ready-made roles for **Chancellor**, **Vice Chancellor**, **Deputy Vice Chancellor (Academic Affairs)**, **Deputy Vice Chancellor (Finance and Administration)** and **University Secretary**. They are ordinary roles: rename them, change their permissions, or add your own (for example a Director of ICT) under **Roles**, assign them under **People**, and use them as steps in **Approval chains** (for example a Vice Chancellor step). The NIU example has an account for each (`vc@niu.test`, `chancellor@niu.test`, `dvc.academic@niu.test`, `dvc.finance@niu.test`, `secretary@niu.test`) and a coordinator (`coordinator.computing@niu.test`).
 
+### 15.6c Admission offer and payment plans (registrar, administrator, student)
+
+Each university decides how its admission and fee payment work. Under **University rules** the administrator sets:
+
+* **Provisional admission** (`admissions.two_stage`): admit first, make the admission full later.
+* **Conditions** (`admissions.conditions`): one per line, for example "Fill, sign and submit the acceptance and registration form", "Submit certified copies of your A-level and O-level certificates", "Pay the deposit or the full fees for the term".
+* **Offer letter text** (`admissions.offer_letter`) with fields such as `{name}`, `{programme}`, `{student_number}`, `{conditions}` and `{payment_options}`, and the **signatory**.
+* **Payment plans** (`fees.payment_plans`): one per line as `code | label | deposit percent | parts | days between parts`, for example `instalments | 10% deposit within one week, then 3 monthly payments | 10 | 3 | 30`. Leave it empty to allow only full payment. `fees.deposit_days` sets how long the deposit is allowed to take.
+
+**Registrar:** in **Admissions**, open the **Admitted** tab and choose **Offer and conditions** to read the letter, print it, and tick each condition as it is met.
+
+**Student:** a provisional student sees a notice on the home page and the **My offer** page with the letter, the checklist and an **Accept offer** button. You are fully admitted when you have accepted and every condition is ticked. On **Fees**, choose **All at once** or a plan before your first payment; the schedule shows each part, its due date and whether it is paid. The plan cannot change after a payment.
+
+![My offer on a phone](images/manual/m-offer.png)
+![Instalment plan on a phone](images/manual/m-fees-plan.png)
+![Offer and conditions for the registrar](images/manual/d-offer.png)
+
+### 15.6d Document templates and automatic issue (registrar)
+
+Under **Set-up > Document templates** the registrar writes the wording of the **certificate**, **transcript**, **letter of completion** and **statement of results** once. Use fields such as `{name}`, `{student_number}`, `{programme}`, `{cgpa}`, `{classification}`, `{credits}`, `{issued_on}`, `{university}`, `{signatory}` and `{code}`; the system refuses a field it does not know. Set the **signatory** (name and title) and a **footer line**, and read the **preview** with a sample student. The transcript's table of courses stays automatic.
+
+Switch on **Issue automatically** and an eligible, cleared student who asks for a document gets it at once, with no approval step; eligibility, clearance and fee rules still apply and a document can still be withdrawn. With it off, requests go through the approval chain as before. The wording is saved inside each document when it is issued, so changing a template later never alters a document already handed out.
+
+![Document templates](images/manual/d-templates.png)
+
 ### 15.7 Administrator and finance
 
 * **Settings:** choose **semester** or **trimester**, the retake policy, graduation credits and minimum CGPA, PRN validity, payment instructions, delivery options and the help-desk reply hours. You cannot return to semesters while a third term exists.

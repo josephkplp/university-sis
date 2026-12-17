@@ -2,6 +2,7 @@
 
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -11,7 +12,8 @@ from rest_framework.views import APIView
 from academics.models import Student
 from academics.views import GlobalConfigViewSet
 from access.permissions import IsStudent, PermAccess, perm_required
-from access.services import require, scope_for
+from access.services import can, require, scope_for
+from core.exceptions import DomainError
 
 from . import services
 from .models import ClearanceItem, DocumentRequest, IssuedDocument
@@ -166,3 +168,18 @@ class VerifyView(APIView):
     def get(self, request, code):
         """Return the minimum facts a verifier needs, or ``unknown_code``."""
         return Response(services.verify(code))
+
+
+class DocumentPreviewView(APIView):
+    """``GET /api/documents/preview/?kind=certificate`` - the registrar's template filled with sample facts."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Return the sample rendering for ``kind`` (needs ``grading.manage`` or ``documents.manage``)."""
+        if not (can(request.user, "grading.manage") or can(request.user, "documents.manage")):
+            raise PermissionDenied("You cannot design document templates.")
+        kind = request.query_params.get("kind", "certificate")
+        if kind not in ("certificate", "transcript", "letter", "results"):
+            raise DomainError("Unknown document type.", "bad_kind")
+        return Response(services.preview_document(kind))

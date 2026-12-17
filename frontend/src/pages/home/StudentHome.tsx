@@ -7,7 +7,7 @@ import SchoolIcon from "@mui/icons-material/SchoolOutlined";
 import SupportAgentIcon from "@mui/icons-material/SupportAgentOutlined";
 import { Alert, Box, Button, Card, CardActionArea, CardContent, Chip, LinearProgress, List, ListItem, ListItemText, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
-import { useMyClearanceQuery, useMyInvoicesQuery, useMyRegistrationsQuery, useMyWorkQuery, useNoticesQuery, useTranscriptQuery } from "../../api/api";
+import { useMyOfferQuery, useMyClearanceQuery, useMyInvoicesQuery, useMyRegistrationsQuery, useMyWorkQuery, useNoticesQuery, useTranscriptQuery } from "../../api/api";
 import type { Profile } from "../../api/types";
 import { Empty } from "../../components/Page";
 import { ugx, when } from "../../lib/format";
@@ -31,6 +31,7 @@ export default function StudentHome({ profile }: { profile: Profile }) {
   const { data: work } = useMyWorkQuery();
   const { data: transcript } = useTranscriptQuery();
   const { data: clearance } = useMyClearanceQuery();
+  const { data: offer } = useMyOfferQuery();
 
   const owing = invoices?.reduce((sum, i) => sum + Number(i.balance), 0) ?? 0;
   const registered = regs?.filter((r) => r.status === "registered") ?? [];
@@ -61,6 +62,12 @@ export default function StudentHome({ profile }: { profile: Profile }) {
           </Box>
         )}
       </Box>
+
+      {offer?.status && offer.status.stage === "provisional" && (
+        <Alert severity="info" sx={{ mb: 2.5 }} action={<Button color="inherit" component={RouterLink} to="/offer">Open</Button>}>
+          {offer.status.accepted_at ? "Your admission is provisional. Complete the remaining conditions." : "Your admission is provisional. Accept your offer to continue."}
+        </Alert>
+      )}
 
       {owing > 0 && (
         <Alert severity="warning" sx={{ mb: 2.5 }} action={<Button color="inherit" component={RouterLink} to="/fees">Pay</Button>}>

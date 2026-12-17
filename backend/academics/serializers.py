@@ -161,6 +161,14 @@ class MyStudentSerializer(serializers.ModelSerializer):
 class ApplicationSerializer(serializers.ModelSerializer):
     """Admission application; decision fields are set only by admit/reject."""
 
+    conditions = serializers.SerializerMethodField()
+
+    def get_conditions(self, obj):
+        """Return each condition of the offer and whether it is met (empty before admission)."""
+        from .services import admission_status
+
+        return admission_status(obj)["conditions"] if obj.admission_stage else []
+
     class Meta:
         """Decision fields are read-only."""
 

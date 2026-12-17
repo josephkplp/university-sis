@@ -508,9 +508,10 @@ Mobile first; navigation by permission; plain language; one primary action per s
 
 | Level | What is tested | Tooling |
 | --- | --- | --- |
-| Unit and service tests | Rules: registration, fees, marks, approvals, automation, scope | Django test runner |
-| API tests | Permission and scope on endpoints | Django test client |
-| Isolation tests | Two real tenant schemas side by side | `django-tenants` test tools |
+| Unit and service tests | Rules: registration, fees, marks, approvals, automation, scope | pytest, pytest-django |
+| API tests | Permission and scope on endpoints | pytest with the Django test client |
+| Security tests | Forged tokens, other tenants, wrong roles, hostile input, dependency audits | Scripted attack checks, pip-audit, npm audit, bandit |
+| Isolation tests | Two real tenant schemas side by side | pytest fixtures |
 | Frontend tests | Validation schemas and helpers | Vitest |
 | Static checks | Lint, type check, migration check | `ruff`, TypeScript, Django |
 | Continuous integration | All of the above on every push | GitHub Actions |

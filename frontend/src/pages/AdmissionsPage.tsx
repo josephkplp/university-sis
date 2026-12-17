@@ -6,12 +6,12 @@
 import HowToRegIcon from "@mui/icons-material/HowToReg";
 import NoteAddIcon from "@mui/icons-material/NoteAdd";
 import {
-  Alert, Box, Button, Card, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Radio,
+  Alert, Box, Button, Card, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Radio,
   RadioGroup, Stack, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography,
 } from "@mui/material";
 import { useState } from "react";
 import {
-  errorText, useAddApplicationMutation, useApplicationsQuery, useDecideApplicationMutation, useProgrammesQuery,
+  errorText, useAddApplicationMutation, useApplicationsQuery, useOfferLetterQuery, useSetConditionMutation, useDecideApplicationMutation, useProgrammesQuery,
   useSemestersQuery,
 } from "../api/api";
 import type { ApplicationRow, SiteInfo } from "../api/types";
@@ -34,6 +34,7 @@ export default function AdmissionsPage({ site }: { site?: SiteInfo }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [admitting, setAdmitting] = useState<ApplicationRow | null>(null);
   const [signin, setSignin] = useState("password");
+  const [offerFor, setOfferFor] = useState<number | null>(null);
   const [rejecting, setRejecting] = useState<ApplicationRow | null>(null);
   const [note, setNote] = useState("");
   const [handover, setHandover] = useState<{ email: string; number: string; password: string | null } | null>(null);
@@ -116,7 +117,13 @@ export default function AdmissionsPage({ site }: { site?: SiteInfo }) {
                           <Button size="small" variant="contained" startIcon={<HowToRegIcon />} onClick={() => openAdmit(a)}>Admit</Button>
                           <Button size="small" color="error" onClick={() => setRejecting(a)}>Reject</Button>
                         </>
-                      ) : <Chip size="small" label={a.status} color={a.status === "admitted" ? "success" : "default"} />}
+                      ) : (
+                        <>
+                          {a.admission_stage && <Chip size="small" label={a.admission_stage} color={a.admission_stage === "full" ? "success" : "warning"} sx={{ mr: 1 }} />}
+                          {a.status === "admitted" && <Button size="small" onClick={() => setOfferFor(a.id)}>Offer and conditions</Button>}
+                          {a.status !== "admitted" && <Chip size="small" label={a.status} />}
+                        </>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -174,6 +181,8 @@ export default function AdmissionsPage({ site }: { site?: SiteInfo }) {
         </DialogActions>
       </Dialog>
 
+      <OfferDialog application={(applications.data ?? []).find((a) => a.id === offerFor) ?? null} onClose={() => setOfferFor(null)} />
+
       <Dialog open={!!rejecting} onClose={() => setRejecting(null)} fullWidth maxWidth="xs">
         <DialogTitle>Reject this application?</DialogTitle>
         <DialogContent>
@@ -198,5 +207,43 @@ export default function AdmissionsPage({ site }: { site?: SiteInfo }) {
         <DialogActions><Button variant="contained" onClick={() => setHandover(null)}>Done</Button></DialogActions>
       </Dialog>
     </Page>
+  );
+}
+
+/** The offer letter (from the university's own text) and the checklist of conditions for one admitted applicant. */
+function OfferDialog({ application, onClose }: { application: ApplicationRow | null; onClose: () => void }) {
+  const toast = useToast();
+  const letter = useOfferLetterQuery(application?.id ?? 0, { skip: !application });
+  const [setCondition] = useSetConditionMutation();
+  const tick = async (condition: string, met: boolean) => {
+    if (!application) return;
+    const res = await setCondition({ id: application.id, condition, met });
+    if ("error" in res) toast.show(errorText(res.error), "error");
+  };
+  return (
+    <Dialog open={!!application} onClose={onClose} fullWidth maxWidth="md">
+      <DialogTitle>Offer for {application?.first_name} {application?.last_name}</DialogTitle>
+      <DialogContent>
+        {application?.admission_stage === "provisional" && (application.accepted_at
+          ? <Alert severity="info" sx={{ mb: 2 }}>The student has accepted the offer. Full admission follows once every condition below is met.</Alert>
+          : <Alert severity="warning" sx={{ mb: 2 }}>Provisional admission. The student has not yet accepted the offer.</Alert>)}
+        {application?.admission_stage === "full" && <Alert severity="success" sx={{ mb: 2 }}>Fully admitted.</Alert>}
+        {application && application.conditions.length > 0 && (
+          <Box sx={{ mb: 2 }}>
+            <Typography variant="subtitle2">Conditions</Typography>
+            {application.conditions.map((c) => (
+              <FormControlLabel key={c.text} sx={{ display: "flex" }} label={c.text}
+                control={<Checkbox checked={c.met} disabled={application.admission_stage !== "provisional"} onChange={(e) => tick(c.text, e.target.checked)} />} />
+            ))}
+          </Box>
+        )}
+        <Typography variant="subtitle2">Letter</Typography>
+        <Box sx={{ whiteSpace: "pre-wrap", p: 2, border: 1, borderColor: "divider", borderRadius: 2, fontSize: 14 }}>{letter.data?.text}</Box>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => window.print()}>Print</Button>
+        <Button variant="contained" onClick={onClose}>Close</Button>
+      </DialogActions>
+    </Dialog>
   );
 }
