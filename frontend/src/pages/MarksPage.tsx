@@ -1,22 +1,28 @@
 /** Lecturers: enter coursework and exam marks per course, then submit them for approval. */
 import { Alert, Box, Button, Card, Chip, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField } from "@mui/material";
 import { useState } from "react";
+import type { Profile } from "../api/types";
 import {
   errorText, useEnterMarksMutation, useOfferingRegistrationsQuery, useOfferingResultsQuery,
-  useOfferingsQuery, useSemestersQuery, useSettingsQuery, useSubmitResultMutation,
+  useMyTeachingQuery, useOfferingsQuery, useSemestersQuery, useSettingsQuery, useSubmitResultMutation,
 } from "../api/api";
 import { gridTableSx } from "../components/GridTable";
 import { Async, Empty, Page } from "../components/Page";
 import { useToast } from "../components/Toast";
+import { can } from "../lib/permissions";
 import { marksSchema } from "../lib/schemas";
 
 type Draft = { coursework: string; exam: string };
 
-export default function MarksPage() {
+export default function MarksPage({ profile }: { profile: Profile }) {
   const toast = useToast();
   const { data: semesters } = useSemestersQuery();
   const current = semesters?.find((s) => s.is_current);
-  const offerings = useOfferingsQuery(current?.id, { skip: !current });
+  // Lecturers see the courses they teach; whoever may override marks (e.g. the Registrar) sees every course.
+  const everyCourse = can(profile, "marks.override");
+  const allCourses = useOfferingsQuery(current?.id, { skip: !current || !everyCourse });
+  const myCourses = useMyTeachingQuery(current?.id, { skip: !current || everyCourse });
+  const offerings = everyCourse ? allCourses : myCourses;
   const { data: settings } = useSettingsQuery();
   const cwMax = Number(settings?.["marks.coursework_max"]?.value ?? 40);
   const exMax = Number(settings?.["marks.exam_max"]?.value ?? 60);
@@ -51,7 +57,7 @@ export default function MarksPage() {
       <TextField select label="Course" value={offering} onChange={(e) => setOffering(Number(e.target.value))} sx={{ maxWidth: 420, mb: 3 }}>
         {(offerings.data ?? []).map((o) => <MenuItem key={o.id} value={o.id}>{o.course_code} · {o.course_title}</MenuItem>)}
       </TextField>
-      {offering === "" ? <Empty text="Choose a course to enter marks." /> : (
+      {offering === "" ? <Empty text={offerings.data && offerings.data.length === 0 ? "You are not teaching any course this term." : "Choose a course to enter marks."} /> : (
         <Async loading={regs.isLoading || results.isLoading} error={regs.error ?? results.error}>
           {students.length ? (
             <Card><Box sx={{ overflowX: "auto" }}>

@@ -4,7 +4,7 @@
  */
 import { Box, Button, Card, CardActionArea, CardContent, Chip, List, ListItem, ListItemText, Stack, Typography, Alert } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
-import { useApplicationsQuery, useCoordinationQueueQuery, useDocDeskQuery, useInboxQuery, useNoticesQuery, useOfferingsQuery, useStudentsQuery, useTicketQueueQuery } from "../../api/api";
+import { useApplicationsQuery, useCoordinationQueueQuery, useDocDeskQuery, useInboxQuery, useMyTeachingQuery, useNoticesQuery, useSemestersQuery, useStudentsQuery, useTicketQueueQuery } from "../../api/api";
 import type { Profile } from "../../api/types";
 import { Empty } from "../../components/Page";
 import { when } from "../../lib/format";
@@ -37,7 +37,10 @@ export default function StaffHome({ profile }: { profile: Profile }) {
   const kind = kindOf(profile);
   const { data: notices } = useNoticesQuery();
   const { data: inbox } = useInboxQuery(undefined, { skip: !can(profile, "approvals.act") });
-  const { data: offerings } = useOfferingsQuery(undefined, { skip: kind !== "lecturer" && kind !== "coordinator" });
+  const teaches = kind === "lecturer" || kind === "coordinator";
+  const { data: semesters } = useSemestersQuery(undefined, { skip: !teaches });
+  const current = semesters?.find((s) => s.is_current);
+  const { data: offerings } = useMyTeachingQuery(current?.id, { skip: !teaches || !current });
   const { data: desk } = useDocDeskQuery(undefined, { skip: kind !== "registrar" });
   const { data: students } = useStudentsQuery(undefined, { skip: !can(profile, "students.view") || !["admin", "registrar"].includes(kind) });
   const { data: tickets } = useTicketQueueQuery(undefined, { skip: !can(profile, "tickets.handle") });
@@ -48,7 +51,7 @@ export default function StaffHome({ profile }: { profile: Profile }) {
   const stats: { label: string; value: number | string; to?: string }[] = [];
   if (can(profile, "approvals.act")) stats.push({ label: "Waiting for your approval", value: waiting, to: "/approvals" });
   if (kind === "coordinator") stats.push({ label: "Requests waiting for you", value: queue?.filter((r) => r.status === "requested" || r.drop_requested).length ?? 0, to: "/coordination" });
-  if (kind === "lecturer" || kind === "coordinator") stats.push({ label: "Courses on offer", value: offerings?.length ?? 0, to: "/teaching" });
+  if (kind === "lecturer" || kind === "coordinator") stats.push({ label: "Courses I teach this term", value: offerings?.length ?? 0, to: "/teaching" });
   if (kind === "registrar") stats.push({ label: "Open document requests", value: (desk ?? []).filter((r) => !["completed", "rejected", "cancelled"].includes(r.status)).length, to: "/desk" });
   if (kind === "admin" || kind === "registrar") stats.push({ label: "Students", value: students?.length ?? 0, to: "/students" });
   if (can(profile, "tickets.handle")) stats.push({ label: "Open student tickets", value: (tickets ?? []).filter((t) => t.status !== "closed").length, to: "/tickets" });

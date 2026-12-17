@@ -137,11 +137,11 @@ function UniversityApp({ site }: { site?: SiteInfo }) {
         {can(profile, "approvals.act") && <Route path="approvals" element={<ApprovalsPage />} />}
         {can(profile, "students.view") && <Route path="students" element={<StudentsPage profile={profile} />} />}
         {can(profile, "staff.view") && <Route path="staff-records" element={<StaffPage profile={profile} site={site} />} />}
-        {canAny(profile, "marks.enter", "marks.override") && <Route path="marks" element={<MarksPage />} />}
+        {canAny(profile, "marks.enter", "marks.override") && <Route path="marks" element={<MarksPage profile={profile} />} />}
         {can(profile, "settings.manage") && <Route path="modules" element={<ModulesPage />} />}
         {can(profile, "teaching.plan") && <Route path="planning" element={<PlanningPage />} />}
         {can(profile, "registration.coordinate") && <Route path="coordination" element={<CoordinatorPage />} />}
-        {canAny(profile, "marks.enter", "marks.override") && <Route path="teaching" element={<TeachingPage />} />}
+        {canAny(profile, "marks.enter", "marks.override") && <Route path="teaching" element={<TeachingPage profile={profile} />} />}
         {canAny(profile, "documents.manage", "clearance.manage") && <Route path="desk" element={<DeskPage profile={profile} />} />}
         {can(profile, "tickets.handle") && <Route path="tickets" element={<TicketsPage />} />}
         {can(profile, "grading.manage") && <Route path="grading" element={<GradingPage />} />}

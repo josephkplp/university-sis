@@ -318,6 +318,16 @@ class CoordinationTests(World):
         self.api("post", f"/api/registrations/{reg.id}/drop/", self.student.user, {})
         assert self.api("post", f"/api/registrations/{reg.id}/approve-drop/", self.coordinator).json()["status"] == "dropped"
 
+    def test_lecturers_list_only_the_courses_they_teach(self):
+        """``?mine=1`` keeps only the caller's own courses (used by Marks and Teaching)."""
+        other = self.make_offering("CS102", lecturer=False)
+        mine = self.api("get", f"/api/offerings/?mine=1&semester={self.semester.id}", self.lecturer_user).json()
+        ids = {o["id"] for o in mine.get("results", mine)}
+        assert self.offering.id in ids
+        assert other.id not in ids
+        nothing = self.api("get", "/api/offerings/?mine=1", self.coordinator).json()
+        assert nothing.get("results", nothing) == []
+
     def test_a_finished_term_course_cannot_be_dropped(self):
         """Once the term is over, a student cannot even ask to drop its courses."""
         reg = register_student(self.student, self.offering)

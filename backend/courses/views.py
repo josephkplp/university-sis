@@ -97,10 +97,14 @@ class OfferingViewSet(UnitScopedWriteMixin, viewsets.ModelViewSet):
         return instance.course.unit
 
     def get_queryset(self):
-        """Allow ``?semester=<id>`` filtering."""
+        """Allow ``?semester=<id>`` filtering, and ``?mine=1`` for the courses the caller teaches."""
         qs = super().get_queryset()
         semester = self.request.query_params.get("semester")
-        return qs.filter(semester_id=semester) if semester else qs
+        if semester:
+            qs = qs.filter(semester_id=semester)
+        if self.request.query_params.get("mine"):
+            qs = qs.filter(lecturer__user=self.request.user)
+        return qs
 
     @action(detail=True, methods=["post"], permission_classes=[IsStudent])
     def register(self, request, pk=None):

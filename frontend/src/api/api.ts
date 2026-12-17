@@ -241,6 +241,11 @@ export const api = createApi({
       query: (semester) => `/offerings/${semester ? `?semester=${semester}` : ""}`,
       transformResponse: rows<Offering>, providesTags: ["Courses"],
     }),
+    /** Courses the signed-in lecturer teaches (optionally in one term). */
+    myTeaching: b.query<Offering[], number | void>({
+      query: (semester) => `/offerings/?mine=1${semester ? `&semester=${semester}` : ""}`,
+      transformResponse: rows<Offering>, providesTags: ["Courses"],
+    }),
     planning: b.query<PlanningView, void>({ query: () => "/planning/", providesTags: ["Courses"] }),
     planLecturer: b.mutation<Offering, { offering: number; staff: number | null }>({
       query: ({ offering, staff }) => ({ url: `/planning/offerings/${offering}/lecturer/`, method: "PUT", body: { staff } }), invalidatesTags: ["Courses"],
@@ -428,7 +433,7 @@ export const {
   useAutomationLogsQuery, useNoticesQuery,
   useStudentsQuery, useRequestDeenrolMutation, useMyStudentQuery, useSaveMyPhoneMutation,
   useConfirmBiodataMutation, useRequestProgrammeChangeMutation,
-  usePlanningQuery, usePlanLecturerMutation, usePlanAddSlotMutation, usePlanRemoveSlotMutation, useMyTimetableQuery, useOfferingsQuery, useRegisterMutation, useMyRegistrationsQuery, useDropRegistrationMutation,
+  usePlanningQuery, usePlanLecturerMutation, usePlanAddSlotMutation, usePlanRemoveSlotMutation, useMyTimetableQuery, useOfferingsQuery, useMyTeachingQuery, useRegisterMutation, useMyRegistrationsQuery, useDropRegistrationMutation,
   useOfferingRegistrationsQuery, useOfferingResultsQuery, useEnterMarksMutation, useSubmitResultMutation,
   useTranscriptQuery, useMyInvoicesQuery, useInvoicesQuery, useRecordPaymentMutation, useIssueInvoicesMutation,
   useGradeBandsQuery, useReplaceGradeBandsMutation, useDegreeClassesQuery, useReplaceDegreeClassesMutation,
