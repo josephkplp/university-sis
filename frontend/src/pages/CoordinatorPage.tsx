@@ -1,7 +1,8 @@
 /** Coordinator: assign the term's courses to a programme's students, and accept or reject requests. */
-import { Alert, Box, Button, Card, CardContent, Checkbox, Chip, FormControlLabel, LinearProgress, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Card, CardContent, Checkbox, Chip, FormControlLabel, LinearProgress, MenuItem, Stack, Tab, Tabs, TextField, Typography } from "@mui/material";
 import { useState } from "react";
 import { errorText, useAssignCoursesMutation, useCoordinationOptionsQuery, useCoordinationProgressQuery, useProposeCoursesMutation, useUploadModulesMutation, useCoordinationQueueQuery, useDecideRegistrationMutation } from "../api/api";
+import PlanningPanel from "../components/PlanningPanel";
 import { Async, Empty, Page } from "../components/Page";
 import { useToast } from "../components/Toast";
 
@@ -17,6 +18,7 @@ export default function CoordinatorPage() {
   const [upload] = useUploadModulesMutation();
   const [propose] = useProposeCoursesMutation();
   const overview = useCoordinationProgressQuery(programme === "" ? 0 : programme, { skip: programme === "" });
+  const [tab, setTab] = useState<"overview" | "assign" | "requests" | "map" | "plan">("overview");
   const [reasons, setReasons] = useState<Record<number, string>>({});
 
   const send = async () => {
@@ -66,8 +68,34 @@ export default function CoordinatorPage() {
   );
 
   return (
-    <Page title="Course coordination" subtitle="Choose the courses your students take this term. They accept to join. You also decide requests to register or drop.">
-      <Async loading={options.isLoading} error={options.error}>
+    <Page title="Coordination" subtitle="Everything a coordinator does, in one place: each programme, the term's courses, the module map and student requests.">
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" sx={{ mb: 2 }}>
+        <Tab value="overview" label="Programmes" />
+        <Tab value="assign" label="Assign courses" />
+        <Tab value="map" label="Module map" />
+        <Tab value="plan" label="Lecturers and timetable" />
+        <Tab value="requests" label={`Requests${requests.length + drops.length ? ` (${requests.length + drops.length})` : ""}`} />
+      </Tabs>
+      {tab === "overview" && (
+        <Async loading={options.isLoading} error={options.error}>
+          <Stack spacing={1.5}>
+            {options.data?.programmes.length === 0 && <Empty text="No programmes in your area yet." />}
+            {options.data?.programmes.map((p) => (
+              <Card key={p.id}><CardContent>
+                <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={1}>
+                  <Box><Typography fontWeight={600}>{p.name}</Typography><Typography variant="body2" color="text.secondary">{p.students} active students</Typography></Box>
+                  <Stack direction="row" spacing={1}>
+                    <Button size="small" variant="contained" onClick={() => { setProgramme(p.id); setTab("assign"); }}>Assign courses</Button>
+                    <Button size="small" onClick={() => { setProgramme(p.id); setTab("map"); }}>Module map</Button>
+                  </Stack>
+                </Stack>
+              </CardContent></Card>
+            ))}
+            <Typography variant="body2" color="text.secondary">You coordinate every programme listed here. Pick one to work on it.</Typography>
+          </Stack>
+        </Async>
+      )}
+      {tab === "assign" && <Async loading={options.isLoading} error={options.error}>
         {options.data && (
           <Card sx={{ mb: 3 }}><CardContent>
             <Typography variant="h6" sx={{ mb: 1.5 }}>Assign this term's courses</Typography>
@@ -87,9 +115,13 @@ export default function CoordinatorPage() {
             </Stack>
           </CardContent></Card>
         )}
-      </Async>
+      </Async>}
 
-      {programme !== "" && (
+      {tab === "plan" && <PlanningPanel />}
+      {tab === "map" && <TextField select label="Programme" value={programme} onChange={(e) => setProgramme(Number(e.target.value))} sx={{ mb: 2, minWidth: 320 }}>
+        {options.data?.programmes.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+      </TextField>}
+      {tab === "map" && programme !== "" && (
         <Card sx={{ mb: 3 }}><CardContent>
           <Typography variant="h6" sx={{ mb: 0.5 }}>Module map of the programme</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
@@ -116,7 +148,7 @@ export default function CoordinatorPage() {
         </CardContent></Card>
       )}
 
-      <Async loading={queue.isLoading} error={queue.error}>
+      {tab === "requests" && <Async loading={queue.isLoading} error={queue.error}>
         <Typography variant="h6" sx={{ mb: 1 }}>Requests to register</Typography>
         {requests.length ? <Stack spacing={1.5} sx={{ mb: 3 }}>{requests.map((r) => <Row key={r.id} r={r} kind="register" />)}</Stack> : <Box sx={{ mb: 3 }}><Empty text="No registration requests." /></Box>}
         <Typography variant="h6" sx={{ mb: 1 }}>Requests to drop</Typography>
@@ -127,7 +159,7 @@ export default function CoordinatorPage() {
             {offered.map((r) => <Chip key={r.id} variant="outlined" label={`${r.student_number} · ${r.course_code}`} />)}
           </Stack>
         ) : <Empty text="Nothing waiting for a student to accept." />}
-      </Async>
+      </Async>}
     </Page>
   );
 }

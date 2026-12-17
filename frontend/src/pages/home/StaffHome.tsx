@@ -28,7 +28,7 @@ const COPY: Record<Kind, { title: string; line: string }> = {
   registrar: { title: "Registry desk", line: "Documents, clearance, grading and student records." },
   finance: { title: "Finance desk", line: "Fees, PRN payments and partner channels." },
   admissions: { title: "Admissions desk", line: "Applications waiting for a decision." },
-  coordinator: { title: "Course coordination", line: "Courses for your students this term, and their requests to register or drop." },
+  coordinator: { title: "Coordination", line: "Courses for your students this term, and their requests to register or drop." },
   lecturer: { title: "My teaching", line: "Your courses, coursework to mark and marks to enter." },
   staff: { title: "My work", line: "What is waiting for you." },
 };

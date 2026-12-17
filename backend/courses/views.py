@@ -4,6 +4,7 @@ from django.db.models import Q
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -364,3 +365,95 @@ class MyRegistrationsView(APIView):
         student = current_student(request.user)
         qs = Registration.objects.filter(student=student).select_related("offering__course")
         return Response(RegistrationSerializer(qs, many=True).data)
+
+
+def _plan_offering(request, pk):
+    """Return the offering ``pk`` if the user may plan teaching for its course's unit, else raise."""
+    from access.services import require
+
+    offering = get_object_or_404(Offering.objects.select_related("course__unit", "semester", "lecturer__user"), pk=pk)
+    require(request.user, "teaching.plan", offering.course.unit)
+    return offering
+
+
+class PlanningView(APIView):
+    """``GET /api/planning/`` - offerings in the user's area with lecturer and timetable, plus who can be chosen.
+
+    Needs ``teaching.plan``. ``?semester=<id>`` picks a term; the current term is the default.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """List offerings (with their slots) and the staff who can be chosen as lecturers."""
+        from academics.models import Semester, Staff
+
+        scope = scope_for(request.user, "teaching.plan")
+        if not scope:
+            raise PermissionDenied("You cannot plan teaching.")
+        term = request.query_params.get("semester") or Semester.objects.filter(is_current=True).values_list("pk", flat=True).first()
+        offerings = scope.filter(
+            Offering.objects.filter(semester_id=term).select_related("course__unit", "lecturer__user").prefetch_related("slots"),
+            "course__unit__path",
+        )
+        staff = scope.filter(Staff.objects.select_related("user"), "unit__path")
+        return Response({
+            "semester": term,
+            "offerings": OfferingSerializer(offerings, many=True).data,
+            "staff": [{"id": m.id, "name": m.user.full_name, "staff_number": m.staff_number} for m in staff],
+        })
+
+
+class PlanLecturerView(APIView):
+    """``PUT /api/planning/offerings/<id>/lecturer/`` - choose the lecturer of a course (``staff`` id, or null to clear)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def put(self, request, pk):
+        """Set the lecturer; the chosen person is notified and students see the name."""
+        from academics.models import Staff
+
+        offering = _plan_offering(request, pk)
+        staff_id = request.data.get("staff")
+        staff = get_object_or_404(Staff.objects.select_related("user"), pk=staff_id) if staff_id else None
+        return Response(OfferingSerializer(services.set_lecturer(offering, staff, request.user)).data)
+
+
+class PlanSlotView(APIView):
+    """``POST /api/planning/offerings/<id>/slots/`` adds a timetable slot; ``DELETE /api/planning/slots/<id>/`` removes one."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        """Add a weekly slot (``weekday`` 0-6, ``start_time``, ``end_time``, ``venue``), refusing clashes."""
+        import datetime
+
+        offering = _plan_offering(request, pk)
+        try:
+            weekday = int(request.data.get("weekday"))
+            start = datetime.time.fromisoformat(str(request.data.get("start_time")))
+            end = datetime.time.fromisoformat(str(request.data.get("end_time")))
+        except (TypeError, ValueError):
+            raise DomainError("Give weekday (0-6), start_time and end_time like 09:00.", "bad_slot") from None
+        venue = str(request.data.get("venue", "")).strip()
+        if not venue:
+            raise DomainError("Give the venue.", "bad_slot")
+        slot = services.add_slot(offering, weekday, start, end, venue)
+        return Response(TimetableSlotSerializer(slot).data, status=201)
+
+    def delete(self, request, pk):
+        """Remove the slot ``pk`` (here ``pk`` is the slot's id)."""
+        slot = get_object_or_404(TimetableSlot.objects.select_related("offering__course__unit"), pk=pk)
+        _plan_offering(request, slot.offering_id)
+        slot.delete()
+        return Response(status=204)
+
+
+class MyTimetableView(APIView):
+    """``GET /api/me/timetable/`` - the signed-in student's weekly timetable."""
+
+    permission_classes = [IsStudent]
+
+    def get(self, request):
+        """Return the slots of the courses the student is registered for."""
+        return Response(services.student_timetable(request.user.student))

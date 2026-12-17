@@ -44,7 +44,7 @@ If the live system fails, say so calmly and use slides 9 to 12 (they carry real 
 | Why one schema per university? | A missing filter cannot leak another university's data, at moderate cost on one database. Tokens are also bound to one university. |
 | How do you stop a person approving their own marks? | The requester cannot decide, one person cannot approve two steps of a request, and the chain is copied into the request when it starts. |
 | What if a bank sends the same payment twice? | Reports are idempotent on the partner's own reference, so a repeat returns the first receipt. A PRN is for one exact amount and expires. |
-| What was actually tested? | 187 back-end tests with pytest (89% coverage, including tenant isolation), 47 scripted attack checks and dependency audits, 10 front-end tests, lint, migration and type checks, and a scripted run of the whole student life cycle. |
+| What was actually tested? | 193 back-end tests with pytest (89% coverage, including tenant isolation), 47 scripted attack checks and dependency audits, 10 front-end tests, lint, migration and type checks, and a scripted run of the whole student life cycle. |
 | Why is there no usability score? | The study has not been run yet. It will be run with volunteers under supervision; research question RQ6 stays open until then. |
 | Is the public verification page safe? | It returns only name, programme, classification, date and validity, is rate limited, and shows when a document has been withdrawn. |
 | Does NIU use this system? | No. NIU is the example of the kind of university it is designed for; only public information about NIU is used. |

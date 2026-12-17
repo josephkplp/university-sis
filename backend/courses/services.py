@@ -364,3 +364,44 @@ def drop_registration(registration):
     registration.dropped_at = timezone.now()
     registration.save(update_fields=["status", "dropped_at"])
     return registration
+
+
+@transaction.atomic
+def set_lecturer(offering, staff, by):
+    """Choose (or clear, with ``None``) the lecturer of an offering; the lecturer is told.
+
+    Raises:
+        DomainError: ``lecturer_clash`` when the new lecturer already teaches at a time
+            this course meets (the existing timetable is checked, so nobody is double-booked).
+
+    """
+    offering = Offering.objects.select_for_update().get(pk=offering.pk)
+    if staff is not None:
+        mine = list(offering.slots.all())
+        for other in TimetableSlot.objects.filter(offering__semester=offering.semester, offering__lecturer=staff).exclude(offering=offering):
+            for slot in mine:
+                if slot.weekday == other.weekday and _overlaps(slot.start_time, slot.end_time, other.start_time, other.end_time):
+                    raise DomainError(f"{staff.user.full_name} already teaches at that time ({other.offering.course.code}).", "lecturer_clash")
+    offering.lecturer = staff
+    offering.save(update_fields=["lecturer"])
+    if staff is not None:
+        from core.notifications import notify
+
+        notify(staff.user, "You teach a course", f"You have been chosen to teach {offering.course.code} {offering.course.title}.")
+    return offering
+
+
+def student_timetable(student):
+    """Return the weekly slots of the courses the student is registered for, in time order."""
+    rows = []
+    regs = student.registrations.filter(status=Registration.Status.REGISTERED).select_related("offering__course", "offering__lecturer__user")
+    for reg in regs:
+        offering = reg.offering
+        for slot in offering.slots.all():
+            rows.append({
+                "weekday": slot.weekday, "start_time": slot.start_time.strftime("%H:%M"), "end_time": slot.end_time.strftime("%H:%M"),
+                "venue": slot.venue, "course_code": offering.course.code, "course_title": offering.course.title,
+                "lecturer_name": offering.lecturer.user.full_name if offering.lecturer_id else "",
+                "semester": offering.semester_id,
+            })
+    return sorted(rows, key=lambda r: (r["weekday"], r["start_time"]))

@@ -13,7 +13,7 @@
 | Known vulnerabilities in front-end libraries | `npm audit --omit=dev` | 3 found at first (open-redirect advisories in `react-router-dom`, a denial-of-service advisory in `zod`); **fixed by upgrading both; now 0** |
 | Insecure code patterns | `bandit` on the back end | Only low-severity items, all accepted (see 3) |
 | Production configuration | `manage.py check --deploy` | 5 warnings at first; **fixed** (HSTS, secure cookies, referrer policy, proxy header); 2 remain by design (see 3) |
-| Automated tests | `pytest` (pytest-django, pytest-xdist, pytest-cov) | 187 passed, 90% of back-end code covered |
+| Automated tests | `pytest` (pytest-django, pytest-xdist, pytest-cov) | 193 passed, 90% of back-end code covered |
 
 ## 2. The attack checks
 

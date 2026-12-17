@@ -570,11 +570,11 @@ The administrator chooses one way under **University rules > How students get th
 
 In the first way the administrator can also switch off **Students may register themselves** and **Students may drop themselves**; the registry can still act for the student.
 
-**The Programme Coordinator.** This is a lecturer who also holds the role *Programme Coordinator* for a department or faculty (**People > add role**). Their menu gains **Course coordination** and their home page shows the requests waiting for them. They can only act on students of programmes in their own unit.
+**The Programme Coordinator.** This is a lecturer who also holds the role *Programme Coordinator* for a department or faculty (**People > add role**). Their menu gains one item, **Coordination**, which holds everything they do, in tabs, and their home page shows the requests waiting for them. They can only act on students of programmes in their own unit.
 
-1. Open **Course coordination**.
-2. Under **Assign this term's courses**, choose the programme, tick the courses and press **Offer to students**. Students already registered or already offered a course are skipped, and each student receives a notice.
-3. Under **Requests to register** and **Requests to drop**, press **Accept** or **Reject**. The student is told either way.
+1. Open **Coordination** in the menu.
+2. The **Programmes** tab lists every programme in the coordinator's area with its active students; pick one to work on it. In **Assign courses**, choose the programme, tick the courses and press **Offer to students**. Students already registered or already offered a course are skipped, and each student receives a notice.
+3. In the **Requests** tab, under **Requests to register** and **Requests to drop**, press **Accept** or **Reject**. The student is told either way.
 4. Under **Offered, waiting for the student**, see who has not answered yet.
 
 When a student accepts, every normal rule is checked again (seats left, prerequisites, credit limit, timetable clash, fees), so an offer that has become impossible is refused with the reason. A student cannot drop a course that already has marks.
@@ -583,7 +583,7 @@ When a student accepts, every normal rule is checked again (seats left, prerequi
 
 Trimester universities admit students all year, so "year 2, semester 1" means nothing: a student who joined in May and one who joined in September are in different places but sit in the same classes. The system therefore tracks **modules completed**, not calendar position.
 
-**The coordinator submits the programme's modules once.** Open **Course coordination**, choose the programme, and under **Module map of the programme** write one module per line: `code, stage, core or elective, terms`. Stage 1 is first. Terms are the trimesters the module runs in, joined with `+` (blank means every term). Example:
+**The coordinator submits the programme's modules once.** Open **Coordination** in the menu, then the **Module map** tab, choose the programme, and under **Module map of the programme** write one module per line: `code, stage, core or elective, terms`. Stage 1 is first. Terms are the trimesters the module runs in, joined with `+` (blank means every term). Example:
 
 ```
 CSC1101, 1, core
@@ -648,6 +648,17 @@ The same reference updates the same record, so repeating is safe. `status` is *s
 ### 15.6b University leadership (administrator)
 
 Besides the Registrar and the deans, the system comes with ready-made roles for **Chancellor**, **Vice Chancellor**, **Deputy Vice Chancellor (Academic Affairs)**, **Deputy Vice Chancellor (Finance and Administration)** and **University Secretary**. They are ordinary roles: rename them, change their permissions, or add your own (for example a Director of ICT) under **Roles**, assign them under **People**, and use them as steps in **Approval chains** (for example a Vice Chancellor step). The NIU example has an account for each (`vc@niu.test`, `chancellor@niu.test`, `dvc.academic@niu.test`, `dvc.finance@niu.test`, `secretary@niu.test`) and a coordinator (`coordinator.computing@niu.test`).
+
+### 15.6e Lecturers and the timetable (coordinator, head of department, dean)
+
+Coordinators, heads of department and deans hold the permission **teaching.plan** for their own unit. A coordinator finds it in **Coordination > Lecturers and timetable**; a head of department or dean has **Teaching plan** in the menu. For each course on offer this term they:
+
+1. **Choose the lecturer** from the staff of their area. The lecturer is told, and students see the name on their courses and timetable. A lecturer who already teaches at that time cannot be chosen.
+2. **Add timetable slots**: day, start, end and venue. A venue already booked, or a lecturer already teaching at that time, is refused with the reason. Remove a slot with the cross on its chip.
+
+**Students** see the result at once under **Timetable** in their menu: for each day, the time, course, venue and lecturer of the courses they are registered for.
+
+![Student timetable](images/manual/m-timetable.png)
 
 ### 15.6c Admission offer and payment plans (registrar, administrator, student)
 

@@ -214,6 +214,7 @@ npm run dev                               # http://localhost:5173
 * **Leadership roles:** Chancellor, Vice Chancellor, Deputy Vice Chancellors and University Secretary, ready-made and editable.
 * **Admission set by each university (modelled on a real provisional offer):** offer letter from the university's own text, a checklist of conditions, online acceptance, full admission when all are met.
 * **Payment plans each university defines:** deposit percent, parts and days apart; students choose and see their schedule.
+* **Teaching plan:** coordinators, heads of department and deans choose each course's lecturer and design the timetable; students see the lecturer and their own timetable.
 * **Document templates:** the registrar designs the certificate, transcript and letter wording once; with automatic issue on, eligible and cleared students get documents at once.
 * **Security tested:** 47 scripted attack checks, dependency audits and a deploy check ([`docs/SECURITY_TEST.md`](docs/SECURITY_TEST.md)); the test suite is plain **pytest** with coverage.
 

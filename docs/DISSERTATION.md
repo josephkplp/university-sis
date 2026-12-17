@@ -110,7 +110,7 @@ If the supervisor and NIU agree, NIU staff and consenting graduates could be int
 
 | # | Specific objective | Measurable outcome | Status |
 | --- | --- | --- | --- |
-| O1 | Review the literature and derive requirements | Requirements F1 to F33, N1 to N9 | Done |
+| O1 | Review the literature and derive requirements | Requirements F1 to F34, N1 to N9 | Done |
 | O2 | Design a data and security model in which a university defines hierarchy, roles, rules and approval chains | Architecture document, data model | Done |
 | O3 | Implement admissions, registration, results, fees, approvals, automation and Google Workspace sign-in | Working system; each requirement tested | Done (Google sign-in tested with mocked tokens only) |
 | O4 | Implement and verify isolation between universities | Cross-tenant tests pass | Done |
@@ -231,7 +231,7 @@ A feature was done when its rule was in a service function with a docstring, at 
 | Evidence | Method | Status |
 | --- | --- | --- |
 | Correctness and isolation | Automated tests and a scripted live end-to-end run | Done |
-| Configurability | Scenarios S1 to S23 | Covered by tests and the run (6.3) |
+| Configurability | Scenarios S1 to S24 | Covered by tests and the run (6.3) |
 | Usability | Task-based test and SUS on phones | Not yet carried out (6.6) |
 | Performance | Response times; cold start on the free tier | Response times measured locally (6.6); free-tier cold start not measured |
 
@@ -277,6 +277,7 @@ Invented data in the system; no real student records. A real **WhatsApp group-ch
 | F31 | Each university defines its own admission: a provisional offer with a letter written from its own text, a checklist of conditions, online acceptance, and full admission once all are met (modelled on a real provisional admission letter and acceptance form) |
 | F32 | Each university defines its own payment plans (deposit percent, number of parts, days apart); the student chooses one before paying and sees the schedule |
 | F33 | The registrar designs the wording of the certificate, transcript, letter and statement of results (with the student's facts filled in), the signatory and the footer; a university can switch on automatic issue, so an eligible, cleared request is issued at once; the wording is frozen into each document when issued |
+| F34 | Coordinators, heads of department and deans choose each course's lecturer and design the weekly timetable within their own unit, with venue and lecturer clash checks; students see the lecturer and their own timetable |
 | F30 | Leadership roles exist ready-made: Chancellor, Vice Chancellor, two Deputy Vice Chancellors and the University Secretary, usable in approval chains |
 | F24 | Each role has its own home page (student, lecturer, coordinator, registry, finance, admissions, administrator) showing its own figures and shortcuts |
 | F25 | The university decides whether students register and drop themselves, and each switch hides the button and is enforced by the server |
@@ -444,7 +445,7 @@ Mobile first (bottom navigation on phones, side menu on larger screens), navigat
 | Part | Size (approx.) |
 | --- | --- |
 | Back-end application code (14 apps, excluding migrations and tests) | 9,300 lines |
-| Back-end tests | about 2,400 lines, 187 tests |
+| Back-end tests | about 2,400 lines, 193 tests |
 | Front-end code (TypeScript) | 5,500 lines |
 | Containers and deployment | 2 Dockerfiles, 3 compose files, 1 Caddyfile, backup and restore scripts |
 | Documentation | proposal, research, architecture, API, deployment, manual, demonstration script, working paper, this report |
@@ -541,7 +542,7 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 
 | Check | Result (16 December 2026) |
 | --- | --- |
-| Back-end tests | 187 run, 187 passed with pytest (about 2 minutes, in parallel); 89% of back-end code covered |
+| Back-end tests | 193 run, 193 passed with pytest (about 2 minutes, in parallel); 89% of back-end code covered |
 | Lint (ruff, docstring rules) | No findings |
 | Django system check and `makemigrations --check` | Clean |
 | Front-end type check | No errors |
@@ -565,13 +566,14 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 | F20 to F23 | `DocumentTests`, `ResultsStatementTests`, `SupportTests` |
 | F24 | Checked on screen for student, lecturer and registrar (`frontend/src/pages/home`) |
 | F25, F26 | `RegistrationRuleTests`, `CoordinationTests` |
-| F27 | `ModuleMapTests` (and checked on screen: My progress, Course coordination) |
+| F27 | `ModuleMapTests` (and checked on screen: My progress, Coordination) |
 | F28 | `ModuleTests`; Modules page checked on screen |
 | F29 | `ExternalAdmissionPortalTests` |
 | F30 | `AdministrationRoleTests` |
 | F31 | `ConfigurableAdmissionTests` |
 | F32 | `PaymentPlanTests` |
 | F33 | `DocumentTemplateTests` |
+| F34 | `TeachingPlanTests` |
 | N1 | `TenantIsolationTests` |
 
 | Scenario | Outcome |
@@ -591,6 +593,7 @@ Figures are in `docs/images/` and `docs/images/manual/` (student home, fees with
 | S19 Rolling intake: students who joined at different times get different next courses; retakes first; credit limit kept; one upload of all modules | Passed in tests (`ModuleMapTests`) |
 | S20 A module is switched off and back on | Passed: API answers `module_disabled`, other parts unaffected, restored when on; needs enforced; only the administrator changes it |
 | S23 The registrar designs a certificate and issuing becomes automatic | Passed: fields filled from the student's record, unknown fields refused, later edits do not alter issued documents, only the registrar can edit, automatic issue needs no approval and the default keeps the approval chain |
+| S24 A head of department chooses a lecturer and sets the timetable | Passed: scope respected (another department refused), clashes refused, lecturer told, student sees name and timetable |
 | S22 A university defines a 50/50 plan and a student pays by plan | Passed: parts add up to the invoice, payments cover parts in order, plan locked after first payment, other students cannot change it, a plan the university does not offer is refused |
 | S21 An existing admission portal reports applicants | Passed: 201 then 200 on repeat, an admitted applicant gets a traceable student number, keys not interchangeable, bad programme refused |
 | S16 Assigned courses: coordinator assigns, student accepts, a full course is refused on acceptance, declined offers end | Passed in tests |

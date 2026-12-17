@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from academics.models import Application
+from academics.models import Application, Staff
 from academics.services import admit_application
 from access.models import Role
 from approvals import services as approvals
@@ -691,3 +691,78 @@ class PaymentPlanTests(World):
         other = self.make_student("other@uni1.ac.ug", "2026/BSC-CS/0002")
         resp = self.api("post", f"/api/me/invoices/{self.invoice.id}/plan/", other.user, {"plan": "instalments"})
         assert resp.status_code == 404
+
+
+class TeachingPlanTests(World):
+    """Coordinators and heads of department choose each course's lecturer and design the timetable; students see both."""
+
+    def prepare(self):
+        """Create a coordinator in Computing, a course on offer and a registered student."""
+        super().prepare()
+        self.offering = self.make_offering("CS201", lecturer=False)
+        self.coordinator = self.make_user("coord@uni1.ac.ug", "coordinator", self.cs, "member")
+        self.other_lecturer_user = self.make_user("lect2@uni1.ac.ug", "lecturer", self.cs, "member")
+        self.other_lecturer = Staff.objects.create(user=self.other_lecturer_user, staff_number="S002", unit=self.cs)
+        self.student = self.make_student()
+        Registration.objects.create(student=self.student, offering=self.offering)
+
+    def _lecturer(self, user, staff_id, offering=None):
+        """Choose a lecturer through the API as ``user``."""
+        return self.api("put", f"/api/planning/offerings/{(offering or self.offering).id}/lecturer/", user, {"staff": staff_id})
+
+    def _slot(self, user, offering=None, **extra):
+        """Add a timetable slot through the API as ``user``."""
+        body = {"weekday": 0, "start_time": "09:00", "end_time": "11:00", "venue": "Lab 1", **extra}
+        return self.api("post", f"/api/planning/offerings/{(offering or self.offering).id}/slots/", user, body)
+
+    def test_coordinator_and_head_choose_the_lecturer_and_students_see_the_name(self):
+        """Both roles can do it; the lecturer is notified; the student's course list carries the name."""
+        assert self._lecturer(self.coordinator, self.other_lecturer.id).status_code == 200
+        assert self._lecturer(self.hod_cs, self.lecturer.id).status_code == 200
+        self.offering.refresh_from_db()
+        assert self.offering.lecturer_id == self.lecturer.id
+        rows = self.api("get", f"/api/offerings/?semester={self.semester.id}", self.student.user).json()
+        rows = rows["results"] if isinstance(rows, dict) else rows
+        assert next(r for r in rows if r["id"] == self.offering.id)["lecturer_name"]
+
+    def test_a_head_of_another_department_cannot_plan_this_course(self):
+        """Scope: Mathematics' head cannot choose lecturers for a Computing course."""
+        assert self._lecturer(self.hod_math, self.lecturer.id).status_code == 403
+        assert self._slot(self.hod_math).status_code == 403
+
+    def test_students_and_lecturers_cannot_plan(self):
+        """Only holders of the planning permission can."""
+        assert self._lecturer(self.student.user, self.lecturer.id).status_code == 403
+        assert self._slot(self.lecturer_user).status_code == 403
+
+    def test_timetable_slots_refuse_clashes_and_show_on_the_students_timetable(self):
+        """The venue clash is refused; the student sees the slot with course, venue and lecturer."""
+        self._lecturer(self.coordinator, self.other_lecturer.id)
+        assert self._slot(self.coordinator).status_code == 201
+        second = self.make_offering("CS202", lecturer=False)
+        clash = self._slot(self.coordinator, offering=second)
+        assert clash.status_code == 400
+        assert clash.json()["code"] == "venue_clash"
+        rows = self.api("get", "/api/me/timetable/", self.student.user).json()
+        assert rows == [{
+            "weekday": 0, "start_time": "09:00", "end_time": "11:00", "venue": "Lab 1", "course_code": "CS201",
+            "course_title": "Course CS201", "lecturer_name": self.other_lecturer_user.full_name, "semester": self.semester.id,
+        }]
+
+    def test_a_lecturer_cannot_be_double_booked_by_choosing_them(self):
+        """Choosing a lecturer who already teaches at that time is refused."""
+        other = self.make_offering("CS203", lecturer=False)
+        self._lecturer(self.coordinator, self.other_lecturer.id, other)
+        self._slot(self.coordinator, offering=other, venue="Room A")
+        self._slot(self.coordinator, venue="Room B")
+        resp = self._lecturer(self.coordinator, self.other_lecturer.id)
+        assert resp.status_code == 400
+        assert resp.json()["code"] == "lecturer_clash"
+
+    def test_planning_overview_lists_only_the_users_area_and_removing_a_slot_works(self):
+        """The overview is scoped; a slot can be removed."""
+        slot = self._slot(self.coordinator).json()
+        view = self.api("get", "/api/planning/", self.coordinator).json()
+        assert [o["course_code"] for o in view["offerings"]] == ["CS201"]
+        assert self.api("get", "/api/planning/", self.hod_math).json()["offerings"] == []
+        assert self.api("delete", f"/api/planning/slots/{slot['id']}/", self.coordinator).status_code == 204

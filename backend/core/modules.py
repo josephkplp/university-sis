@@ -31,7 +31,7 @@ MODULES = {
         "Courses and registration",
         "Courses, module map, offerings, timetable, registration and the coordinator.",
         [],
-        [r"^courses(/|$)", r"^curriculum", r"^offerings", r"^timetable-slots", r"^registrations", r"^me/registrations",
+        [r"^courses(/|$)", r"^curriculum", r"^offerings", r"^timetable-slots", r"^planning", r"^me/timetable", r"^registrations", r"^me/registrations",
          r"^me/progress", r"^coordination"],
     ),
     "results": (

@@ -25,6 +25,7 @@ PERMISSIONS = {
     "clearance.manage": "Clear students on graduation clearance items (limited to the item's office role)",
     "documents.manage": "Process transcript, certificate and letter requests and issue verifiable documents",
     "tickets.handle": "Answer and close student help-desk tickets",
+    "teaching.plan": "Choose the lecturer of each course and design the timetable (within scope)",
     "registration.coordinate": "Coordinate course registration: assign each student's courses, accept or reject registration and drop requests (within scope)",
     "channels.manage": "Create and revoke bank / mobile-money payment channels",
 }
@@ -45,19 +46,19 @@ DEFAULT_ROLES = {
     ),
     "dean": (
         "Dean",
-        ["structure.manage", "staff.view", "students.view", "results.view", "approvals.act", "requests.create"],
+        ["structure.manage", "staff.view", "students.view", "results.view", "approvals.act", "requests.create", "teaching.plan"],
         False,
     ),
     "head_of_department": (
         "Head of Department",
-        ["structure.manage", "staff.view", "students.view", "results.view", "approvals.act", "requests.create"],
+        ["structure.manage", "staff.view", "students.view", "results.view", "approvals.act", "requests.create", "teaching.plan"],
         False,
     ),
     "assistant": ("Assistant", ["staff.view", "students.view", "results.view"], False),
     "lecturer": ("Lecturer", ["marks.enter", "students.view"], False),
     "coordinator": (
         "Programme Coordinator",
-        ["marks.enter", "students.view", "registration.coordinate"],
+        ["marks.enter", "students.view", "registration.coordinate", "teaching.plan"],
         False,
     ),
     "chancellor": ("Chancellor", ["staff.view", "students.view", "results.view", "approvals.act"], False),

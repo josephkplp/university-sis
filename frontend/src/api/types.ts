@@ -56,8 +56,11 @@ export interface Programme { id: number; unit: number; name: string; code: strin
 export interface Semester { id: number; year_label: string; number: number; is_current: boolean; registration_open: boolean }
 export interface Offering {
   id: number; course: number; course_code: string; course_title: string;
-  semester: number; capacity: number; registered: number;
+  semester: number; capacity: number; registered: number; lecturer?: number | null; lecturer_name?: string;
+  slots?: { id: number; weekday: number; start_time: string; end_time: string; venue: string }[];
 }
+export interface PlanningView { semester: number; offerings: Offering[]; staff: { id: number; name: string; staff_number: string }[] }
+export interface TimetableRow { weekday: number; start_time: string; end_time: string; venue: string; course_code: string; course_title: string; lecturer_name: string; semester: number }
 export interface RegistrationRow {
   id: number; student: number; offering: number; status: string; kind: string;
   course_code: string; course_title: string; credits: number;

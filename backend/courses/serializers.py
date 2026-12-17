@@ -50,6 +50,7 @@ class OfferingSerializer(serializers.ModelSerializer):
     course_title = serializers.CharField(source="course.title", read_only=True)
     slots = TimetableSlotSerializer(many=True, read_only=True)
     registered = serializers.SerializerMethodField()
+    lecturer_name = serializers.SerializerMethodField()
 
     class Meta:
         """Offering fields plus derived display values."""
@@ -57,8 +58,12 @@ class OfferingSerializer(serializers.ModelSerializer):
         model = Offering
         fields = (
             "id", "course", "course_code", "course_title", "semester",
-            "lecturer", "capacity", "registered", "slots",
+            "lecturer", "lecturer_name", "capacity", "registered", "slots",
         )
+
+    def get_lecturer_name(self, obj):
+        """Return the lecturer's name, so students can see who teaches the course."""
+        return obj.lecturer.user.full_name if obj.lecturer_id else ""
 
     def get_registered(self, obj):
         """Return how many students are currently registered."""

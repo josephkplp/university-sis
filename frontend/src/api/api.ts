@@ -10,7 +10,7 @@ import type {
   SiteInfo, AssignmentRow, Channel, ClearanceInfo, DegreeClass, DocRequest, Flow,
   GradeBand, IssuedDoc, Invoice, LogRow, MyStudent, Notice, Offering, OrgLevel, OrgUnit, Paged, Payment,
   PermissionInfo, Profile, Programme, Reference, RegistrationRow, Resource, ResultRow, Role, Rule, Semester,
-  CoordinationOptions, CoordinationProgress, ModuleInfo, Progress, SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock, ApplicationRow, OfferInfo, UniversityAdmin, Enquiry, StaffRow,
+  CoordinationOptions, CoordinationProgress, ModuleInfo, Progress, SettingInfo, StudentRow, Submission, TicketItem, Transcript, UserRow, WorkBlock, ApplicationRow, OfferInfo, PlanningView, TimetableRow, UniversityAdmin, Enquiry, StaffRow,
 } from "./types";
 
 export const API_URL: string = config.apiUrl;
@@ -241,6 +241,15 @@ export const api = createApi({
       query: (semester) => `/offerings/${semester ? `?semester=${semester}` : ""}`,
       transformResponse: rows<Offering>, providesTags: ["Courses"],
     }),
+    planning: b.query<PlanningView, void>({ query: () => "/planning/", providesTags: ["Courses"] }),
+    planLecturer: b.mutation<Offering, { offering: number; staff: number | null }>({
+      query: ({ offering, staff }) => ({ url: `/planning/offerings/${offering}/lecturer/`, method: "PUT", body: { staff } }), invalidatesTags: ["Courses"],
+    }),
+    planAddSlot: b.mutation<unknown, { offering: number; weekday: number; start_time: string; end_time: string; venue: string }>({
+      query: ({ offering, ...body }) => post(`/planning/offerings/${offering}/slots/`, body), invalidatesTags: ["Courses"],
+    }),
+    planRemoveSlot: b.mutation<void, number>({ query: (id) => ({ url: `/planning/slots/${id}/`, method: "DELETE" }), invalidatesTags: ["Courses"] }),
+    myTimetable: b.query<TimetableRow[], void>({ query: () => "/me/timetable/", providesTags: ["Courses"] }),
     register: b.mutation<void, { offering: number; kind: string }>({
       query: ({ offering, kind }) => post(`/offerings/${offering}/register/`, { kind }), invalidatesTags: ["Courses", "Fees"],
     }),
@@ -419,7 +428,7 @@ export const {
   useAutomationLogsQuery, useNoticesQuery,
   useStudentsQuery, useRequestDeenrolMutation, useMyStudentQuery, useSaveMyPhoneMutation,
   useConfirmBiodataMutation, useRequestProgrammeChangeMutation,
-  useOfferingsQuery, useRegisterMutation, useMyRegistrationsQuery, useDropRegistrationMutation,
+  usePlanningQuery, usePlanLecturerMutation, usePlanAddSlotMutation, usePlanRemoveSlotMutation, useMyTimetableQuery, useOfferingsQuery, useRegisterMutation, useMyRegistrationsQuery, useDropRegistrationMutation,
   useOfferingRegistrationsQuery, useOfferingResultsQuery, useEnterMarksMutation, useSubmitResultMutation,
   useTranscriptQuery, useMyInvoicesQuery, useInvoicesQuery, useRecordPaymentMutation, useIssueInvoicesMutation,
   useGradeBandsQuery, useReplaceGradeBandsMutation, useDegreeClassesQuery, useReplaceDegreeClassesMutation,

@@ -50,6 +50,7 @@ export function navFor(profile: Profile): NavItem[] {
       { to: "/courses", label: "Courses", icon: <SchoolIcon />, group: "Student" },
       { to: "/results", label: "Results", icon: <GradeIcon />, group: "Student" },
       { to: "/fees", label: "Fees", icon: <PaymentsIcon />, group: "Student" },
+      { to: "/timetable", label: "Timetable", icon: <SchoolIcon />, group: "Student" },
       { to: "/progress", label: "My progress", icon: <SchoolIcon />, group: "Student" },
       { to: "/learn", label: "My learning", icon: <MenuBookIcon />, group: "Student" },
       { to: "/documents", label: "Documents", icon: <DescriptionIcon />, group: "Student" },
@@ -62,7 +63,8 @@ export function navFor(profile: Profile): NavItem[] {
   if (can(profile, "students.view")) items.push({ to: "/students", label: "Students", icon: <GroupsIcon />, group: "Work" });
   if (can(profile, "staff.view")) items.push({ to: "/staff-records", label: "Staff", icon: <BadgeIcon />, group: "Work" });
   if (canAny(profile, "marks.enter", "marks.override")) items.push({ to: "/marks", label: "Marks", icon: <AssignmentIcon />, group: "Work" });
-  if (can(profile, "registration.coordinate")) items.push({ to: "/coordination", label: "Course coordination", icon: <FactCheckIcon />, group: "Work" });
+  if (can(profile, "teaching.plan") && !can(profile, "registration.coordinate")) items.push({ to: "/planning", label: "Teaching plan", icon: <FactCheckIcon />, group: "Work" });
+  if (can(profile, "registration.coordinate")) items.push({ to: "/coordination", label: "Coordination", icon: <FactCheckIcon />, group: "Work" });
   if (canAny(profile, "marks.enter", "marks.override")) items.push({ to: "/teaching", label: "Teaching", icon: <MenuBookIcon />, group: "Work" });
   if (canAny(profile, "documents.manage", "clearance.manage")) items.push({ to: "/desk", label: "Document desk", icon: <DescriptionIcon />, group: "Work" });
   if (can(profile, "tickets.handle")) items.push({ to: "/tickets", label: "Student tickets", icon: <SupportAgentIcon />, group: "Work" });

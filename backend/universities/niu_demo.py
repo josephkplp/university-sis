@@ -459,6 +459,12 @@ def _offerings(d, terms):
             offerings[(term_index, code)] = Offering.objects.create(
                 course=d.courses[code], semester=term, lecturer=d.lecturers[faculty], capacity=300,
             )
+    # The Computing coordinator is a lecturer too: she teaches two courses this term.
+    from academics.models import Staff
+
+    coordinator = Staff.objects.get(user=d.users["coordinator.computing@niu.test"])
+    for code in ("CSC2102", "CSC2103"):
+        Offering.objects.filter(pk=offerings[(len(terms) - 1, code)].pk).update(lecturer=coordinator)
     # A small weekly timetable for the current term's second-year Computing courses.
     current = len(terms) - 1
     for slot, code in enumerate(["CSC2101", "CSC2102", "CSC2103", "STA2101"]):

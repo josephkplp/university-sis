@@ -13,6 +13,11 @@ router.register("timetable-slots", views.TimetableSlotViewSet)
 router.register("registrations", views.RegistrationViewSet)
 
 urlpatterns = [
+    path("planning/", views.PlanningView.as_view()),
+    path("planning/offerings/<int:pk>/lecturer/", views.PlanLecturerView.as_view()),
+    path("planning/offerings/<int:pk>/slots/", views.PlanSlotView.as_view()),
+    path("planning/slots/<int:pk>/", views.PlanSlotView.as_view()),
+    path("me/timetable/", views.MyTimetableView.as_view()),
     path("me/registrations/", views.MyRegistrationsView.as_view()),
     path("coordination/assign/", views.AssignCoursesView.as_view()),
     path("me/progress/", views.MyProgressView.as_view()),

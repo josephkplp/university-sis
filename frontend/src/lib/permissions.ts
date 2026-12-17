@@ -14,7 +14,7 @@ export function canAny(profile: Profile | undefined, ...codes: string[]): boolea
 
 /** The module each page belongs to; pages not listed are always available. */
 const PAGE_MODULE: Record<string, string> = {
-  "/courses": "courses", "/progress": "courses", "/coordination": "courses",
+  "/courses": "courses", "/progress": "courses", "/timetable": "courses", "/planning": "courses", "/coordination": "courses",
   "/results": "results", "/marks": "results", "/grading": "results",
   "/fees": "fees", "/payments": "fees",
   "/learn": "learning", "/teaching": "learning",

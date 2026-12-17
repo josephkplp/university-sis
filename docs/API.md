@@ -137,3 +137,14 @@ issuing a certificate on demand).
 | `clearance.manage`, `documents.manage` | Clear students; handle and revoke document requests |
 | `tickets.handle` | Answer help-desk tickets |
 | `channels.manage` | Create and revoke payment partner channels |
+
+
+## Teaching plan and timetable
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/planning/` | Offerings of the current term in the user's area (permission `teaching.plan`), with lecturer and slots, and the staff who can be chosen. |
+| PUT | `/planning/offerings/{id}/lecturer/` | Choose the lecturer (`staff` id, or null). Error: `lecturer_clash`. |
+| POST | `/planning/offerings/{id}/slots/` | Add a slot: `weekday` 0-6, `start_time`, `end_time`, `venue`. Errors: `venue_clash`, `lecturer_clash`, `bad_slot`. |
+| DELETE | `/planning/slots/{id}/` | Remove a slot. |
+| GET | `/me/timetable/` | The signed-in student's weekly timetable. |
